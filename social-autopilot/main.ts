@@ -62,6 +62,15 @@ async function render(browser: Browser, template: string, format: string, data: 
   return result.images[0];
 }
 
+function roundRobin<T extends { source: string }>(list: T[]): T[] {
+  const groups = new Map<string, T[]>();
+  for (const it of list) groups.set(it.source, [...(groups.get(it.source) ?? []), it]);
+  const queues = [...groups.values()];
+  const out: T[] = [];
+  while (queues.some((q) => q.length)) for (const q of queues) if (q.length) out.push(q.shift()!);
+  return out;
+}
+
 async function check() {
   const token = env("META_ACCESS_TOKEN");
   const igUser = env("META_IG_USER_ID");
@@ -106,9 +115,10 @@ async function run() {
   prune(state, now);
 
   const items = newItems(state, await fetchFeeds());
-  const candidates = items.filter(looksLikeTransfer).slice(0, maxExtract);
-  for (const it of items) if (!candidates.includes(it)) state.seen[it.id] = now.toISOString();
-  console.log(`feeds: ${items.length} new, ${candidates.length} transfer candidates`);
+  const transferish = items.filter(looksLikeTransfer);
+  for (const it of items) if (!transferish.includes(it)) state.seen[it.id] = now.toISOString();
+  const candidates = roundRobin(transferish).slice(0, maxExtract);
+  console.log(`feeds: ${items.length} new, ${transferish.length} transfer candidates, checking ${candidates.length}`);
 
   for (const it of candidates) {
     let fact;
@@ -119,6 +129,7 @@ async function run() {
       break;
     }
     state.seen[it.id] = now.toISOString();
+    console.log("checked", it.title.slice(0, 80), "->", fact ? `${fact.is_transfer ? fact.stage : "no transfer"} ${fact.player_last_name ?? ""} ${fact.from_club ?? ""} > ${fact.to_club ?? ""}${fact.uncertain ? " (uncertain)" : ""}` : "no answer");
     if (!fact || !usable(fact)) continue;
     const s = upsertStory(state, fact, it, now);
     console.log("story", s.key, fact.stage);
