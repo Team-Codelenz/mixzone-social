@@ -124,7 +124,7 @@ function hook(s: Story): string {
   if (f.stage === "done") return `Agreed: ${name} is set to join ${f.to_club}.`;
   if (f.stage === "negotiation") return `${f.to_club} are in talks to sign ${name}.`;
   if (f.stage === "collapsed") return `${name} to ${f.to_club} is off.`;
-  return `${name} to ${f.to_club}? Here is what is reported.`;
+  return `Rumour: ${name} to ${f.to_club}? Here is what is reported.`;
 }
 
 function question(s: Story): string {
