@@ -2,6 +2,12 @@
   const L = {
     en: {
       st: { geruecht: "Rumour", verhandlung: "Negotiating", fix: "Agreed", offiziell: "Official", geplatzt: "Called off" },
+      pkRumour: function (c) { return "to " + c + "?"; },
+      pkTalks: function (c) { return c + " in talks"; },
+      pkDone: function (c) { return "to " + c + "."; },
+      pkOff: function (c) { return "to " + c + ": off."; },
+      pkLoan: "Loan",
+      pkLoanCap: "Loan move, fee not reported",
       locale: "en-GB",
       pct: function (n) { return n + "%"; },
       fee: function (m) { return "€" + m + "<small>m</small>"; },
@@ -70,6 +76,12 @@
     },
     de: {
       st: { geruecht: "Gerücht", verhandlung: "Verhandlung", fix: "Fix", offiziell: "Offiziell", geplatzt: "Geplatzt" },
+      pkRumour: function (c) { return "zu " + c + "?"; },
+      pkTalks: function (c) { return c + " verhandelt"; },
+      pkDone: function (c) { return "zu " + c + "."; },
+      pkOff: function (c) { return "zu " + c + ": geplatzt."; },
+      pkLoan: "Leihe",
+      pkLoanCap: "Leihgeschäft, Gebühr nicht bekannt",
       locale: "de-AT",
       pct: function (n) { return n + " %"; },
       fee: function (m) { return m + "<small>Mio. €</small>"; },
@@ -509,6 +521,26 @@
     return '<div class="post vk fmt-feed s' + n + (inkSlide ? " ink" : "") + '">' + top + '<div class="body">' + body + "</div></div>";
   }
 
+  function plakat(d) {
+    const s = stufe(d.stufe);
+    const bg = d.nach.farbe;
+    const dark = onDark(bg);
+    const club = esc(d.nach.name);
+    const line = d.stufe === "geruecht" ? T_.pkRumour(club) : d.stufe === "geplatzt" ? T_.pkOff(club) : d.stufe === "verhandlung" ? T_.pkTalks(club) : T_.pkDone(club);
+    const a = d.abloese || {};
+    const loan = a.text === "Loan";
+    const fee = a.mio != null
+      ? '<span class="fee">' + T_.fee(num(a.mio)) + '</span><span class="cap">' + esc(a.text || T_.feeCap) + "</span>"
+      : '<span class="fee open">' + (loan ? T_.pkLoan : T_.feeOpen) + '</span><span class="cap">' + (loan ? T_.pkLoanCap : T_.feeOpenCap) + "</span>";
+    return '<div class="post pk fmt-feed' + (dark ? " ink" : " lt") + '" style="background:' + bg + '">' +
+      '<div class="top">' + logo(dark) + '<span class="dt">' + esc(fdate(d.zeit)) + "</span></div>" +
+      '<span class="pill ' + s.c + '">' + s.t + "</span>" +
+      '<div class="hl"><p class="fn">' + esc(d.spieler.vorname) + '</p><p class="ln" data-fit="300,110">' + esc(d.spieler.nachname) + '</p><p class="tl" data-fit="72,40">' + line + "</p></div>" +
+      band(d.von, d.nach, { shadeTo: true }) +
+      '<div class="low"><div class="fe">' + fee + '</div><span class="who">' + esc(d.quelle.name) + "</span></div>" +
+      '<p class="q">' + esc(quelleNote(d)) + "</p></div>";
+  }
+
   function titel(d) {
     const rows = (d.moves || []).slice(0, 6).map(function (m) {
       const s = stufe(m.stufe);
@@ -526,6 +558,7 @@
   const T = {
     "transfer-check": transferCheck,
     "titel": titel,
+    "plakat": plakat,
     "folgen": folgen,
     "glauben": function (d, f) { return glauben(d, f, d.slide); },
     "fix-oder-fake": function (d, f) { return f === "aufloesung" ? fixAufloesung(d) : fixFrage(d); },

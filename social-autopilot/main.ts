@@ -176,7 +176,7 @@ async function run() {
     }
     if (breaking) {
       try {
-        const img = await render(browser, "transfer-check-feed.html", "feed", templateData(breaking, now));
+        const img = await render(browser, "transfer-plakat-feed.html", "feed", templateData(breaking, now));
         const url = await d.host.upload(`${stamp}/feed-${slug(breaking)}.jpg`, img);
         const mediaId = await d.ig.publish("feed", [url], singleCaption(breaking));
         breaking.feedPostedStage = breaking.fact.stage;
@@ -192,7 +192,7 @@ async function run() {
         const cover = await render(browser, "titel-feed.html", "feed", coverData(roundup, now));
         urls.push(await d.host.upload(`${stamp}/roundup-0-cover.jpg`, cover));
         for (const [i, s] of roundup.entries()) {
-          const img = await render(browser, "transfer-check-feed.html", "feed", templateData(s, now));
+          const img = await render(browser, "transfer-plakat-feed.html", "feed", templateData(s, now));
           urls.push(await d.host.upload(`${stamp}/roundup-${i + 1}-${slug(s)}.jpg`, img));
         }
         const end = await render(browser, "folgen-feed.html", "feed", followData());

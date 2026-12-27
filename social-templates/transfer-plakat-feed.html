@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mixzone: Transfer-Plakat, Instagram Feed 1080x1350</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mixzone.css">
+<script>
+const DATA = {
+  lang: "en",
+  stufe: "fix",
+  zeit: "2026-12-27T14:02",
+  spieler: { vorname: "Tomás", nachname: "Varga", info: "Attacking midfielder, 23" },
+  von: { kurz: "SPA", name: "Sporting Almada", farbe: "#0F7A4A" },
+  nach: { kurz: "FCN", name: "FC Nordhafen", farbe: "#1C3F8C" },
+  abloese: { mio: 64, text: "Reported fee" },
+  quelle: { name: "Sample Reporter", medium: true },
+  fussnote: "Reported by Sample Reporter. Summary by Mixzone."
+};
+</script>
+</head>
+<body class="fmt-feed">
+<div id="post"></div>
+<script src="mixzone.js"></script>
+<script>Mixzone.render("plakat", "feed", DATA);</script>
+</body>
+</html>
