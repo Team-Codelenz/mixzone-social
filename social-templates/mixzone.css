@@ -341,3 +341,33 @@ ol, ul { list-style: none; }
 .pf img { width: 100%; height: 100%; display: block; }
 .pf .safe { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2000px rgba(255,255,255,.55); border: 6px dashed var(--ink); }
 .pf .safel { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); background: #fff; color: var(--ink); font-size: 28px; font-weight: 700; padding: 8px 18px; border-radius: 10px; }
+
+.ti { padding: 64px 72px 60px; }
+.ti .top { display: flex; justify-content: space-between; align-items: center; font-size: 30px; flex: none; }
+.ti .top .dt { font-size: 30px; font-weight: 600; color: rgba(255,255,255,.72); }
+.ti h1 { margin-top: 72px; font-weight: 900; font-size: 128px; line-height: .92; letter-spacing: -.05em; }
+.ti h1 em { font-style: normal; color: var(--o); }
+.ti .sub { margin-top: 32px; font-size: 40px; font-weight: 500; line-height: 1.3; color: rgba(255,255,255,.82); }
+.ti .mv { margin-top: auto; display: flex; flex-direction: column; border-top: 2px solid rgba(255,255,255,.18); }
+.ti .mv li { display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 20px 0; border-bottom: 2px solid rgba(255,255,255,.18); }
+.ti .mv .lft { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.ti .mv .nm { font-weight: 800; font-size: 44px; letter-spacing: -.02em; line-height: 1.15; white-space: nowrap; overflow: hidden; min-width: 0; }
+.ti .mv .to { display: flex; align-items: center; gap: 12px; min-width: 0; font-weight: 500; font-size: 30px; color: rgba(255,255,255,.78); line-height: 1.25; }
+.ti .mv .to span { white-space: nowrap; overflow: hidden; min-width: 0; }
+.ti .mv .to .ic { width: 28px; height: 28px; color: var(--o); }
+.ti .mv .stw { font-size: 34px; text-align: right; flex: none; }
+.ti .mv .stw:not(.fix):not(.gep) { color: #fff; }
+.ti .sw { margin-top: 36px; display: flex; align-items: center; gap: 14px; font-size: 32px; font-weight: 700; color: var(--o); flex: none; }
+.ti .sw .ic { width: 34px; height: 34px; }
+
+.fo { padding: 64px 72px 72px; }
+.fo .big { width: 168px; height: 168px; border-radius: 26px; margin-top: 40px; display: block; }
+.fo h2 { margin-top: 88px; font-weight: 900; font-size: 116px; line-height: .94; letter-spacing: -.05em; }
+.fo h2 em { font-style: normal; color: var(--o); }
+.fo .lede { margin-top: 40px; font-size: 40px; line-height: 1.35; font-weight: 500; color: var(--ink2); max-width: 22ch; }
+.fo .handle { margin-top: auto; font-size: 56px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.fo .cta { margin-top: 16px; font-size: 34px; font-weight: 600; color: var(--o); line-height: 1.3; }
+.ti.many h1 { margin-top: 48px; font-size: 104px; }
+.ti.many .sub { margin-top: 20px; font-size: 36px; }
+.ti.many .mv li { padding: 12px 0; }
+.ti.many .sw { margin-top: 28px; }

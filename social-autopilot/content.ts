@@ -88,24 +88,125 @@ export function templateData(story: Story, now: Date): Record<string, unknown> {
   };
 }
 
+function clubTag(name: string | null): string | null {
+  if (!name) return null;
+  const words = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9 ]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w && !["FC", "AFC", "CF", "SC", "AC", "The"].includes(w));
+  const tag = words.join("");
+  return tag.length >= 3 ? `#${tag}` : null;
+}
+
 export function hashtags(stories: Story[]): string {
   const league = stories.map((s) => LEAGUE_TAG[(s.fact.league ?? "").toLowerCase()]).find(Boolean);
-  return ["#TransferNews", league ?? "#Football", "#Mixzone"].join(" ");
+  const clubs = stories.flatMap((s) => [clubTag(s.fact.to_club), clubTag(s.fact.from_club)]).filter((t): t is string => !!t);
+  const tags = ["#TransferNews", "#FootballTransfers", league ?? "#Football", ...clubs, "#Mixzone"];
+  return [...new Set(tags)].slice(0, 8).join(" ");
+}
+
+function fullName(f: TransferFact): string {
+  return [f.player_first_name, f.player_last_name].filter(Boolean).join(" ");
 }
 
 function line(s: Story): string {
   const f = s.fact;
-  const name = [f.player_first_name, f.player_last_name].filter(Boolean).join(" ");
   const fee = f.is_loan ? "loan" : f.fee_millions ? `€${f.fee_millions}m` : "fee tbc";
-  return `${STAGE_WORD[f.stage]}: ${name}, ${f.from_club} to ${f.to_club} (${fee}). Source: ${s.source}.`;
+  return `${STAGE_WORD[f.stage]}: ${fullName(f)}, ${f.from_club} to ${f.to_club} (${fee}). Source: ${s.source}.`;
+}
+
+function hook(s: Story): string {
+  const f = s.fact;
+  const name = fullName(f);
+  if (f.stage === "confirmed") return `Official: ${name} joins ${f.to_club}.`;
+  if (f.stage === "done") return `Agreed: ${name} is set to join ${f.to_club}.`;
+  if (f.stage === "negotiation") return `${f.to_club} are in talks to sign ${name}.`;
+  if (f.stage === "collapsed") return `${name} to ${f.to_club} is off.`;
+  return `${name} to ${f.to_club}? Here is what is reported.`;
+}
+
+function question(s: Story): string {
+  const f = s.fact;
+  if (f.stage === "collapsed") return `Where should ${f.player_last_name} go next?`;
+  return `Good move for ${f.to_club}? Tell us in the comments.`;
+}
+
+const FOLLOW = "Follow @mixedzone_football for every move this window.";
+
+export function singleCaption(s: Story): string {
+  const f = s.fact;
+  const fee = f.is_loan ? "Loan deal." : f.fee_millions ? `Reported fee: €${f.fee_millions}m.` : "";
+  return [
+    hook(s),
+    "",
+    [f.summary, fee].filter(Boolean).join(" "),
+    `Reported by ${s.source}. Summary by Mixzone.`,
+    "",
+    question(s),
+    FOLLOW,
+    "",
+    hashtags([s]),
+  ].join("\n");
 }
 
 export function roundupCaption(stories: Story[], now: Date): string {
-  const { hour } = { hour: Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", hour: "2-digit", hourCycle: "h23" }).format(now)) };
-  const head = hour < 16 ? "Transfer update." : "Evening transfer update.";
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", hour: "2-digit", hourCycle: "h23" }).format(now));
+  const top = stories[0];
+  const more = stories.length - 1;
+  const head = `${hook(top).replace(/ Here is what is reported\.$/, "")}${more > 0 ? ` Plus ${more} more ${more === 1 ? "move" : "moves"} ${hour < 16 ? "this morning" : "today"}.` : ""}`;
   return [
     head,
-    `${stories.length} moves you need to know, laid out plainly. Swipe through.`,
+    "Swipe through, every move laid out plainly.",
+    "",
+    ...stories.map(line),
+    "",
+    "Which one is the best business? Tell us in the comments.",
+    FOLLOW,
+    "",
+    hashtags(stories),
+  ].join("\n");
+}
+
+export function coverData(stories: Story[], now: Date): Record<string, unknown> {
+  const datum = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", day: "numeric", month: "short" }).format(now);
+  return {
+    lang: "en",
+    datum,
+    zeile1: "Transfer",
+    zeile2: "update.",
+    unterzeile: `${stories.length} ${stories.length === 1 ? "move" : "moves"} you need to know.`,
+    wisch: "Swipe for every move",
+    moves: stories.map((s) => ({ name: fullName(s.fact), nach: s.fact.to_club, stufe: STUFE[s.fact.stage] })),
+  };
+}
+
+export function followData(): Record<string, unknown> {
+  return {
+    lang: "en",
+    zeile1: "Every move.",
+    zeile2: "Plainly.",
+    text: "Rumours, talks and done deals. Laid out the same way, every day.",
+    handle: "@mixedzone_football",
+    aufruf: "Follow so you never miss a move.",
+  };
+}
+
+export function reelData(stories: Story[], now: Date): Record<string, unknown> {
+  const datum = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", day: "numeric", month: "short" }).format(now);
+  return {
+    datum,
+    moves: stories.map((s) => {
+      const d = templateData(s, now);
+      return { stufe: d.stufe, spieler: d.spieler, von: d.von, nach: d.nach, abloese: d.abloese, quelle: s.source };
+    }),
+  };
+}
+
+export function reelCaption(stories: Story[]): string {
+  return [
+    stories.length === 1 ? "The transfer story of the day." : `${stories.length} transfer stories from today, in under 30 seconds.`,
     "",
     ...stories.map(line),
     "",

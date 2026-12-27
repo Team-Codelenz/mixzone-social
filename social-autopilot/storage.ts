@@ -1,7 +1,8 @@
 export const BUCKET = "social-public";
+export const MIME_TYPES = ["image/jpeg", "video/mp4"];
 
 export interface ImageHost {
-  upload(path: string, bytes: Uint8Array): Promise<string>;
+  upload(path: string, bytes: Uint8Array, type?: string): Promise<string>;
 }
 
 export function supabaseHost(url: string, serviceKey: string, fetcher: typeof fetch = fetch): ImageHost {
@@ -16,20 +17,28 @@ export function supabaseHost(url: string, serviceKey: string, fetcher: typeof fe
     const res = await fetcher(`${base}/storage/v1/bucket`, {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ id: BUCKET, name: BUCKET, public: true, allowed_mime_types: ["image/jpeg"] }),
+      body: JSON.stringify({ id: BUCKET, name: BUCKET, public: true, allowed_mime_types: MIME_TYPES }),
     });
     const text = await res.text();
     if (!res.ok && !/already exists|Duplicate/i.test(text)) throw new Error(`bucket ${res.status}: ${text}`);
+    if (!res.ok) {
+      const upd = await fetcher(`${base}/storage/v1/bucket/${BUCKET}`, {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ public: true, allowed_mime_types: MIME_TYPES }),
+      });
+      if (!upd.ok) throw new Error(`bucket update ${upd.status}: ${await upd.text()}`);
+    }
     ensured = true;
   }
 
   return {
-    async upload(path, bytes) {
+    async upload(path, bytes, type = "image/jpeg") {
       await ensureBucket();
       const res = await fetcher(`${base}/storage/v1/object/${BUCKET}/${path}`, {
         method: "POST",
-        headers: { ...headers, "Content-Type": "image/jpeg", "x-upsert": "true" },
-        body: new Blob([bytes as BlobPart], { type: "image/jpeg" }),
+        headers: { ...headers, "Content-Type": type, "x-upsert": "true" },
+        body: new Blob([bytes as BlobPart], { type }),
       });
       if (!res.ok) throw new Error(`upload ${res.status}: ${await res.text()}`);
       return `${base}/storage/v1/object/public/${BUCKET}/${path}`;

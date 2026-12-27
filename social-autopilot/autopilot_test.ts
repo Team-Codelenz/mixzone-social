@@ -91,9 +91,9 @@ Deno.test("template data and caption follow the house rules", () => {
   assertEquals(d.nach.kurz, "NOR");
   assertEquals(clubCode("Manchester United"), "MUN");
   const caption = roundupCaption([s], now);
-  assert(caption.startsWith("Evening transfer update."));
-  assert(caption.endsWith("#TransferNews #PremierLeague #Mixzone"));
-  assertEquals((caption.match(/#/g) ?? []).length, 3);
+  assert(caption.startsWith("FC Nordhafen are in talks to sign Tomás Varga."));
+  assert(caption.endsWith("#TransferNews #FootballTransfers #PremierLeague #Nordhafen #SportingAlmada #Mixzone"));
+  assert(caption.includes("Follow @mixedzone_football"));
   assertEquals(viennaStamp(new Date("2026-07-01T10:00:00Z")), "2026-07-01T12:00");
 });
 
@@ -118,4 +118,45 @@ Deno.test("article text keeps paragraphs and drops page chrome", async () => {
   assertEquals(allowedArticle("https://www.skysports.com/football/news/1"), true);
   assertEquals(allowedArticle("https://evil.example/bbc.co.uk"), false);
   assertEquals(allowedArticle("not a url"), false);
+});
+
+Deno.test("reel is due once a day in the evening with at least two moves", async () => {
+  const { reelDue } = await import("./plan.ts");
+  const { pickMusic, ffmpegArgs } = await import("./reel.ts");
+  const state = emptyState();
+  const base = fact();
+  const evening = new Date("2026-12-27T18:30:00Z");
+  upsertStory(state, base, item, evening);
+  assertEquals(reelDue(state, evening).length, 0);
+  upsertStory(state, { ...base, player_last_name: "Other", to_club: "Lazio" }, item, evening);
+  assertEquals(reelDue(state, new Date("2026-12-27T15:00:00Z")).length, 0);
+  assertEquals(reelDue(state, evening).length, 2);
+  state.posts.push({ at: evening.toISOString(), format: "reel", keys: [], mediaId: "m" });
+  assertEquals(reelDue(state, new Date("2026-12-27T20:00:00Z")).length, 0);
+  assertEquals(pickMusic([], evening), null);
+  assertEquals(pickMusic(["b.mp3", "a.mp3", "notes.txt"], new Date(0)), "a.mp3");
+  assert(ffmpegArgs(18.4, null, "o.mp4").includes("anullsrc=channel_layout=stereo:sample_rate=44100"));
+  assert(ffmpegArgs(18.4, "a.mp3", "o.mp4").some((a) => a.includes("afade=t=out:st=17.20")));
+});
+
+Deno.test("big agreed moves get one feed post in daytime, then wait for the gap", async () => {
+  const { breakingDue } = await import("./plan.ts");
+  const { singleCaption, hashtags } = await import("./content.ts");
+  const state = emptyState();
+  const noon = new Date("2026-12-27T11:00:00Z");
+  upsertStory(state, fact({ stage: "rumour", player_last_name: "Small", to_club: "Lazio", fee_millions: 10 }), item, noon);
+  assertEquals(breakingDue(state, noon), null);
+  const s = upsertStory(state, fact({ stage: "done" }), item, noon);
+  assertEquals(breakingDue(state, new Date("2026-12-27T23:30:00Z")), null);
+  assertEquals(breakingDue(state, noon)?.key, s.key);
+  s.feedPostedStage = "done";
+  state.posts.push({ at: noon.toISOString(), format: "feed", keys: [s.key], mediaId: "m" });
+  upsertStory(state, fact({ stage: "confirmed", player_last_name: "Other", to_club: "Chelsea" }), item, noon);
+  assertEquals(breakingDue(state, new Date("2026-12-27T12:00:00Z")), null);
+  assertEquals(breakingDue(state, new Date("2026-12-27T12:31:00Z"))?.fact.player_last_name, "Other");
+  const cap = singleCaption(s);
+  assert(cap.startsWith("Agreed: Tomás Varga is set to join FC Nordhafen."));
+  assert(cap.includes("Follow @mixedzone_football"));
+  assert(!/here we go/i.test(cap));
+  assertEquals(hashtags([s]), "#TransferNews #FootballTransfers #PremierLeague #Nordhafen #SportingAlmada #Mixzone");
 });

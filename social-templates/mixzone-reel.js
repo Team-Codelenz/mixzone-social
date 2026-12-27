@@ -1,0 +1,249 @@
+(function () {
+  const D = window.MIXZONE_DATA || DATA;
+  const HOOK = 2.4;
+  const MOVE = 4.4;
+  const OUTRO = 2.8;
+  const WIPE = 0.36;
+  const STAGES = {
+    geruecht: { n: 1, c: "", t: "Rumour" },
+    verhandlung: { n: 2, c: "", t: "Negotiating" },
+    fix: { n: 3, c: "fix", t: "Agreed" },
+    offiziell: { n: 4, c: "", t: "Official" },
+    geplatzt: { n: 0, c: "gep", t: "Called off" }
+  };
+  const ARROW = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+  const moves = (D.moves || []).slice(0, 4);
+  const total = HOOK + moves.length * MOVE + OUTRO;
+  const root = document.getElementById("reel");
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+  function hex(c) {
+    const m = String(c).replace("#", "");
+    return [parseInt(m.slice(0, 2), 16), parseInt(m.slice(2, 4), 16), parseInt(m.slice(4, 6), 16)];
+  }
+  function lum(c) {
+    const v = hex(c).map(function (x) {
+      x /= 255;
+      return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  }
+  function txt(c) {
+    const l = lum(c);
+    return 1.05 / (l + 0.05) >= (l + 0.05) / (lum("#14185A") + 0.05) ? "#FFFFFF" : "#14185A";
+  }
+  function shade(c, f) {
+    return "#" + hex(c).map(function (x) { return Math.round(x * f).toString(16).padStart(2, "0"); }).join("");
+  }
+  function clamp(x) { return Math.max(0, Math.min(1, x)); }
+  function prog(t, a, d) { return clamp((t - a) / d); }
+  function outCubic(x) { return 1 - Math.pow(1 - x, 3); }
+  function outQuint(x) { return 1 - Math.pow(1 - x, 5); }
+  function outBack(x) { const c1 = 1.4, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
+  function inOut(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  function set(el, tx, ty, s, o) {
+    el.style.transform = "translate(" + tx + "px," + ty + "px) scale(" + s + ")";
+    el.style.opacity = o;
+  }
+
+  let html = "";
+  html += '<section class="scene ink" data-s="hook">' +
+    '<p class="abs hk-kicker">' + esc(D.datum || "Today") + '</p>' +
+    '<p class="abs hk-word hk-w1">Transfer</p>' +
+    '<p class="abs hk-word hk-w2">update</p>' +
+    '<div class="abs hk-line"></div>' +
+    '<p class="abs hk-sub">' + (moves.length === 1 ? "The <em>one move</em> you need to know." : "<em>" + moves.length + " moves</em> you need to know.") + "</p>" +
+    '<div class="abs hk-mark"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div>' +
+    "</section>";
+
+  moves.forEach(function (m, i) {
+    const st = STAGES[m.stufe] || STAGES.geruecht;
+    const plate = m.nach.farbe;
+    let bar = "";
+    for (let k = 1; k <= 4; k++) bar += "<i" + (k <= st.n ? ' class="f"' : "") + "></i>";
+    const fee = m.abloese && m.abloese.mio != null
+      ? '<p class="fee">€' + esc(m.abloese.mio) + "<small>m</small></p>"
+      : '<p class="fee open">' + (m.abloese && m.abloese.text === "Loan" ? "Loan" : "tbc") + "</p>";
+    const cap = m.abloese && m.abloese.mio != null ? "Reported fee" : (m.abloese && m.abloese.text === "Loan" ? "Fee not reported" : "Reported fee");
+    html += '<section class="scene paper" data-s="move">' +
+      '<div class="abs mv-top"><div class="sbar ' + st.c + '">' + bar + "</div></div>" +
+      '<p class="abs mv-stage ' + st.c + '">' + st.t + "</p>" +
+      '<p class="abs mv-count">' + (i + 1) + " / " + moves.length + "</p>" +
+      '<div class="abs mv-plate" style="background:' + plate + ";color:" + txt(plate) + '"><div class="pin">' +
+      '<p class="mv-fn">' + esc(m.spieler.vorname) + "</p>" +
+      '<p class="mv-ln">' + esc(m.spieler.nachname) + "</p>" +
+      (m.spieler.info ? '<p class="mv-pos">' + esc(m.spieler.info) + "</p>" : "") +
+      "</div></div>" +
+      '<div class="abs mv-band"><div class="band">' +
+      '<div style="background:' + m.von.farbe + ";color:" + txt(m.von.farbe) + '"><b>' + esc(m.von.kurz) + "</b><span>" + esc(m.von.name) + "</span></div>" +
+      '<div class="ar">' + ARROW + "</div>" +
+      '<div class="to" style="background:' + shade(plate, 0.82) + ";color:" + txt(shade(plate, 0.82)) + '"><span>' + esc(m.nach.name) + "</span><b>" + esc(m.nach.kurz) + "</b></div>" +
+      "</div></div>" +
+      '<div class="abs mv-fee">' + fee + '<span class="cap">' + cap + "</span></div>" +
+      '<p class="abs mv-src">Reported by <b>' + esc(m.quelle) + "</b></p>" +
+      '<div class="abs mv-foot"><div class="lg"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-hell.svg" alt="Mixzone"></div><span>Summary by Mixzone</span></div>' +
+      '<div class="wipe"></div>' +
+      "</section>";
+  });
+
+  html += '<section class="scene ink" data-s="outro">' +
+    '<div class="abs ot-icon"><img src="mixzone-icon.svg" alt=""></div>' +
+    '<p class="abs ot-big">Every move.<br>Plainly.</p>' +
+    '<p class="abs ot-sub">Follow for the whole window</p>' +
+    '<p class="abs ot-handle">@mixedzone_football</p>' +
+    '<div class="wipe"></div>' +
+    "</section>";
+  root.innerHTML = html;
+
+  const scenes = Array.prototype.slice.call(root.querySelectorAll(".scene"));
+  const problems = [];
+
+  function fit() {
+    scenes.forEach(function (sc) {
+      sc.classList.add("on");
+      const ln = sc.querySelector(".mv-ln");
+      if (ln) {
+        let size = 300;
+        ln.style.fontSize = size + "px";
+        while (size > 96 && ln.getBoundingClientRect().width > 936) {
+          size -= 4;
+          ln.style.fontSize = size + "px";
+        }
+        if (ln.getBoundingClientRect().width > 936) problems.push("name too long");
+      }
+      sc.querySelectorAll(".band span").forEach(function (s) {
+        if (s.scrollWidth > s.clientWidth + 1) problems.push("club name cut");
+      });
+      sc.classList.remove("on");
+    });
+  }
+
+  function q(sc, sel) { return sc.querySelector(sel); }
+
+  function hook(sc, t) {
+    const k = q(sc, ".hk-kicker"), w1 = q(sc, ".hk-w1"), w2 = q(sc, ".hk-w2"), line = q(sc, ".hk-line"), sub = q(sc, ".hk-sub"), mark = q(sc, ".hk-mark");
+    let p = outCubic(prog(t, 0.05, 0.35));
+    set(k, 0, 30 * (1 - p), 1, p);
+    p = prog(t, 0.12, 0.42);
+    set(w1, -120 * (1 - outQuint(p)), 0, 1, clamp(p * 2));
+    p = prog(t, 0.26, 0.42);
+    set(w2, 120 * (1 - outQuint(p)), 0, 1, clamp(p * 2));
+    p = outQuint(prog(t, 0.5, 0.5));
+    line.style.transform = "scaleX(" + p + ")";
+    p = outCubic(prog(t, 0.78, 0.4));
+    set(sub, 0, 40 * (1 - p), 1, p);
+    p = outCubic(prog(t, 0.9, 0.4));
+    set(mark, 0, 0, 1, p);
+    const z = 1 + 0.025 * (t / HOOK);
+    w1.style.transform += " scale(" + z + ")";
+    w2.style.transform += " scale(" + z + ")";
+  }
+
+  function wipeIn(sc, t) {
+    const w = q(sc, ".wipe");
+    const p = inOut(prog(t, 0, WIPE));
+    w.style.transform = "translateX(" + (p * 2360) + "px)";
+  }
+
+  function move(sc, t) {
+    wipeIn(sc, t);
+    const s = t - 0.04;
+    const bars = sc.querySelectorAll(".sbar i");
+    bars.forEach(function (b, i) {
+      const p = outCubic(prog(s, 0.15 + i * 0.07, 0.3));
+      b.style.transform = "scaleX(" + p + ")";
+    });
+    let p = outBack(prog(s, 0.2, 0.45));
+    set(q(sc, ".mv-stage"), 0, 0, 0.6 + 0.4 * p, clamp(prog(s, 0.2, 0.2)));
+    p = outCubic(prog(s, 0.3, 0.4));
+    set(q(sc, ".mv-count"), 0, 0, 1, p);
+    const plate = q(sc, ".mv-plate");
+    p = outQuint(prog(s, 0.18, 0.55));
+    plate.style.clipPath = "inset(" + (100 - p * 100) + "% 0 0 0)";
+    p = outQuint(prog(s, 0.42, 0.5));
+    set(q(sc, ".mv-fn"), 0, 50 * (1 - p), 1, p);
+    const ln = q(sc, ".mv-ln");
+    p = outQuint(prog(s, 0.5, 0.6));
+    set(ln, 0, 120 * (1 - p), 1, clamp(p * 1.6));
+    ln.style.transform += " scale(" + (1 + 0.02 * clamp((s - 1.1) / 3)) + ")";
+    const pos = q(sc, ".mv-pos");
+    if (pos) { p = outCubic(prog(s, 0.75, 0.4)); set(pos, 0, 30 * (1 - p), 1, p * 0.86); }
+    const band = sc.querySelectorAll(".band > div");
+    p = outQuint(prog(s, 0.8, 0.5));
+    set(band[0], -600 * (1 - p), 0, 1, 1);
+    set(band[2], 600 * (1 - p), 0, 1, 1);
+    p = outBack(prog(s, 1.05, 0.4));
+    set(band[1], 0, 0, Math.max(0, p), clamp(prog(s, 1.05, 0.1)));
+    const feeBox = q(sc, ".mv-fee");
+    p = outCubic(prog(s, 1.25, 0.45));
+    set(feeBox, 0, 40 * (1 - p), 1, p);
+    const fee = q(sc, ".mv-fee .fee:not(.open)");
+    if (fee) {
+      const target = Number(fee.dataset.v || fee.textContent.replace(/[^0-9.]/g, ""));
+      fee.dataset.v = target;
+      const c = outCubic(prog(s, 1.25, 0.9));
+      const val = target * c;
+      const shown = target % 1 === 0 ? Math.round(val) : Math.round(val * 10) / 10;
+      fee.innerHTML = "€" + shown + "<small>m</small>";
+    }
+    p = outCubic(prog(s, 1.5, 0.45));
+    set(q(sc, ".mv-src"), 0, 30 * (1 - p), 1, p);
+    p = outCubic(prog(s, 1.6, 0.45));
+    set(q(sc, ".mv-foot"), 0, 0, 1, p);
+  }
+
+  function outro(sc, t) {
+    wipeIn(sc, t);
+    const s = t - 0.04;
+    let p = outBack(prog(s, 0.2, 0.55));
+    set(q(sc, ".ot-icon"), 0, 0, Math.max(0, p), clamp(prog(s, 0.2, 0.15)));
+    p = outQuint(prog(s, 0.45, 0.55));
+    set(q(sc, ".ot-big"), 0, 60 * (1 - p), 1, p);
+    p = outCubic(prog(s, 0.75, 0.45));
+    set(q(sc, ".ot-sub"), 0, 30 * (1 - p), 1, p);
+    p = outCubic(prog(s, 0.9, 0.45));
+    set(q(sc, ".ot-handle"), 0, 30 * (1 - p), 1, p);
+  }
+
+  function seek(t) {
+    let idx, local;
+    if (t < HOOK) { idx = 0; local = t; }
+    else if (t < HOOK + moves.length * MOVE) { idx = 1 + Math.floor((t - HOOK) / MOVE); local = (t - HOOK) % MOVE; }
+    else { idx = scenes.length - 1; local = t - HOOK - moves.length * MOVE; }
+    scenes.forEach(function (sc, i) { sc.classList.toggle("on", i === idx); });
+    const sc = scenes[idx];
+    const kind = sc.dataset.s;
+    if (kind === "hook") hook(sc, local);
+    else if (kind === "move") move(sc, local);
+    else outro(sc, local);
+    return idx;
+  }
+
+  window.reelDuration = total;
+  window.reelScenes = scenes.map(function (sc, i) { return { kind: sc.dataset.s, start: i === 0 ? 0 : (sc.dataset.s === "move" ? HOOK + (i - 1) * MOVE : HOOK + moves.length * MOVE) }; });
+  window.reelSeek = seek;
+
+  function go() {
+    fit();
+    seek(Math.min(total, 1.2));
+    document.body.dataset.problems = problems.join("; ");
+    document.body.dataset.ready = "1";
+  }
+  const params = new URLSearchParams(location.search);
+  const preview = params.get("t");
+  if (document.fonts && document.fonts.ready) {
+    Promise.all([document.fonts.load("900 100px 'Schibsted Grotesk'"), document.fonts.load("500 30px 'Schibsted Grotesk'")])
+      .catch(function () {})
+      .then(function () { return document.fonts.ready; })
+      .then(function () {
+        go();
+        if (preview) seek(Number(preview));
+      });
+  } else {
+    go();
+  }
+})();

@@ -1,0 +1,51 @@
+body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); }
+#reel { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+.scene { position: absolute; inset: 0; display: none; overflow: hidden; }
+.scene.on { display: block; }
+.scene.ink { background: var(--ink); color: #fff; }
+.scene.paper { background: var(--paper); color: var(--ink); }
+.abs { position: absolute; will-change: transform, opacity; }
+
+.hk-kicker { left: 72px; top: 560px; font-weight: 700; font-size: 44px; letter-spacing: .14em; text-transform: uppercase; color: var(--o); }
+.hk-word { left: 64px; font-weight: 900; font-size: 214px; line-height: .86; letter-spacing: -.05em; white-space: nowrap; }
+.hk-w1 { top: 640px; }
+.hk-w2 { top: 830px; }
+.hk-line { left: 72px; top: 1072px; height: 14px; width: 936px; background: var(--o); transform-origin: left center; }
+.hk-sub { left: 72px; top: 1130px; font-weight: 600; font-size: 56px; letter-spacing: -.01em; line-height: 1.15; }
+.hk-sub em { font-style: normal; color: var(--o); }
+.hk-mark { left: 72px; bottom: 120px; display: flex; align-items: center; gap: 22px; }
+.hk-mark img { height: 64px; display: block; }
+
+.mv-top { left: 72px; right: 72px; top: 160px; }
+.mv-top .sbar { --sh: 34px; --sg: 12px; --sb: 6px; }
+.mv-top .sbar i { transform-origin: left center; }
+.mv-stage { left: 72px; top: 228px; font-weight: 900; font-size: 112px; letter-spacing: -.035em; line-height: 1; }
+.mv-stage.fix { color: var(--o); }
+.mv-stage.gep { color: var(--ink2); }
+.mv-count { right: 72px; top: 258px; font-weight: 700; font-size: 44px; color: var(--ink2); letter-spacing: .02em; }
+.mv-plate { left: 0; right: 0; top: 390px; height: 630px; }
+.mv-plate .pin { position: absolute; left: 72px; right: 72px; bottom: 72px; }
+.mv-fn { font-weight: 600; font-size: 72px; letter-spacing: -.01em; line-height: 1; margin-bottom: 18px; }
+.mv-ln { display: inline-block; font-weight: 900; letter-spacing: -.045em; line-height: .9; white-space: nowrap; margin-left: -.04em; }
+.mv-pos { font-weight: 500; font-size: 46px; opacity: .86; line-height: 1.2; margin-top: 30px; }
+.mv-band { left: 0; right: 0; top: 1020px; }
+.mv-band .band .to { padding-right: 150px; }
+.mv-band .band { --bh: 156px; --ba: 112px; --bc: 48px; --bn: 40px; --bp: 44px; }
+.mv-fee { left: 72px; top: 1236px; }
+.mv-fee .fee { font-size: 190px; }
+.mv-fee .fee.open { font-size: 160px; }
+.mv-fee .cap { font-size: 44px; margin-top: 18px; }
+.mv-src { left: 72px; right: 150px; top: 1536px; font-size: 40px; color: var(--ink2); font-weight: 500; white-space: nowrap; }
+.mv-src b { color: var(--ink); font-weight: 800; }
+.mv-foot { left: 72px; right: 72px; bottom: 110px; display: flex; align-items: center; justify-content: space-between; border-top: 2px solid var(--line); padding-top: 44px; }
+.mv-foot .lg { display: flex; align-items: center; gap: 18px; }
+.mv-foot img { height: 56px; display: block; }
+.mv-foot span { font-size: 34px; color: var(--ink2); font-weight: 500; }
+
+.wipe { position: absolute; top: 0; bottom: 0; width: 1180px; left: -1180px; background: var(--o); z-index: 20; }
+
+.ot-icon { left: 50%; top: 600px; width: 260px; height: 260px; margin-left: -130px; }
+.ot-icon img { width: 100%; height: 100%; display: block; }
+.ot-big { left: 72px; right: 72px; top: 940px; text-align: center; font-weight: 900; font-size: 120px; line-height: .95; letter-spacing: -.045em; }
+.ot-sub { left: 72px; right: 72px; top: 1210px; text-align: center; font-weight: 600; font-size: 52px; color: rgba(255,255,255,.78); }
+.ot-handle { left: 72px; right: 72px; top: 1300px; text-align: center; font-weight: 800; font-size: 56px; color: var(--o); }

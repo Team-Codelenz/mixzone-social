@@ -1,4 +1,4 @@
-export type IgFormat = "feed" | "carousel" | "story";
+export type IgFormat = "feed" | "carousel" | "story" | "reel";
 
 export interface InstagramPublisher {
   publish(format: IgFormat, imageUrls: string[], caption: string): Promise<string>;
@@ -24,8 +24,8 @@ export function instagramPublisher(
     return await res.json();
   }
 
-  async function ready(containerId: string): Promise<void> {
-    for (let i = 0; i < 10; i++) {
+  async function ready(containerId: string, tries = 10, pause = 3000): Promise<void> {
+    for (let i = 0; i < tries; i++) {
       const url = new URL(`${base}/${containerId}`);
       url.searchParams.set("fields", "status_code");
       url.searchParams.set("access_token", cfg.accessToken);
@@ -34,7 +34,7 @@ export function instagramPublisher(
       const { status_code } = await res.json() as { status_code?: string };
       if (status_code === "FINISHED" || status_code === undefined) return;
       if (status_code === "ERROR" || status_code === "EXPIRED") throw new Error(`Instagram container ${status_code}`);
-      await wait(3000);
+      await wait(pause);
     }
     throw new Error("Instagram container not ready");
   }
@@ -50,6 +50,9 @@ export function instagramPublisher(
         }
         for (const child of children) await ready(child);
         containerId = (await post(`${cfg.igUserId}/media`, { media_type: "CAROUSEL", children: children.join(","), caption })).id;
+      } else if (format === "reel") {
+        containerId = (await post(`${cfg.igUserId}/media`, { media_type: "REELS", video_url: imageUrls[0], caption, share_to_feed: "true" })).id;
+        await ready(containerId, 60, 5000);
       } else if (format === "story") {
         containerId = (await post(`${cfg.igUserId}/media`, { image_url: imageUrls[0], media_type: "STORIES" })).id;
       } else {

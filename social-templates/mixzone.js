@@ -509,8 +509,24 @@
     return '<div class="post vk fmt-feed s' + n + (inkSlide ? " ink" : "") + '">' + top + '<div class="body">' + body + "</div></div>";
   }
 
+  function titel(d) {
+    const rows = (d.moves || []).slice(0, 6).map(function (m) {
+      const s = stufe(m.stufe);
+      return '<li><span class="lft"><span class="nm" data-fit="auto,30">' + esc(m.name) + '</span><span class="to">' + ic("arrow") + '<span data-fit="auto,24">' + esc(m.nach) + '</span></span></span><span class="stw ' + s.c + '">' + s.t + "</span></li>";
+    }).join("");
+    return '<div class="post ti ink fmt-feed' + ((d.moves || []).length > 4 ? " many" : "") + '"><div class="top">' + logo(true) + '<span class="dt">' + esc(d.datum) + '</span></div>' +
+      '<h1>' + esc(d.zeile1) + '<br><em>' + esc(d.zeile2) + '</em></h1><p class="sub">' + esc(d.unterzeile) + '</p><ul class="mv">' + rows + '</ul><p class="sw">' + esc(d.wisch) + " " + ic("arrow") + "</p></div>";
+  }
+
+  function folgen(d) {
+    return '<div class="post fo fmt-feed"><img class="big" src="mixzone-icon.svg" alt="">' +
+      '<h2>' + esc(d.zeile1) + '<br><em>' + esc(d.zeile2) + '</em></h2><p class="lede">' + esc(d.text) + '</p><p class="handle">' + esc(d.handle) + '</p><p class="cta">' + esc(d.aufruf) + "</p></div>";
+  }
+
   const T = {
     "transfer-check": transferCheck,
+    "titel": titel,
+    "folgen": folgen,
     "glauben": function (d, f) { return glauben(d, f, d.slide); },
     "fix-oder-fake": function (d, f) { return f === "aufloesung" ? fixAufloesung(d) : fixFrage(d); },
     "status-update": statusUpdate,

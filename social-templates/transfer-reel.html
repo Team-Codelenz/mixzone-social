@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mixzone: Transfer Reel 1080x1920</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mixzone.css">
+<link rel="stylesheet" href="mixzone-reel.css">
+<script>
+const DATA = {
+  datum: "27 Dec",
+  moves: [
+    {
+      stufe: "fix",
+      spieler: { vorname: "Tomás", nachname: "Varga", info: "Attacking midfielder, 23" },
+      von: { kurz: "SPA", name: "Sporting Almada", farbe: "#0F7A4A" },
+      nach: { kurz: "FCN", name: "FC Nordhafen", farbe: "#1C3F8C" },
+      abloese: { mio: 64, text: "Reported fee" },
+      quelle: "Sample Reporter"
+    },
+    {
+      stufe: "geruecht",
+      spieler: { vorname: "Jonas", nachname: "Lindqvist-Ferreira", info: "Left-back, 21" },
+      von: { kurz: "RIV", name: "Riverside Athletic", farbe: "#C8102E" },
+      nach: { kurz: "EXU", name: "Example United", farbe: "#F2C200" },
+      abloese: { mio: null, text: "Loan" },
+      quelle: "Sample Reporter"
+    }
+  ]
+};
+</script>
+</head>
+<body>
+<div id="reel"></div>
+<script src="mixzone-reel.js"></script>
+</body>
+</html>

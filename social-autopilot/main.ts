@@ -3,9 +3,10 @@ import { renderJob } from "../services/render-post/render.ts";
 import { instagramPublisher, type InstagramPublisher, mockInstagramPublisher } from "../supabase/functions/_shared/instagram_client.ts";
 import { fetchFeeds, looksLikeTransfer } from "./rss.ts";
 import { fetchArticle } from "./article.ts";
+import { musicFiles, pickMusic, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
-import { emptyState, LIMITS, newItems, prune, roundupDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
-import { roundupCaption, templateData } from "./content.ts";
+import { breakingDue, emptyState, LIMITS, newItems, prune, reelDue, roundupDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
+import { coverData, followData, reelCaption, reelData, roundupCaption, singleCaption, templateData } from "./content.ts";
 import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
 
 const env = (name: string) => {
@@ -145,8 +146,14 @@ async function run() {
   }
 
   const stories = storiesToPost(state, now);
-  const roundup = roundupDue(state, now, env("MIXZONE_FORCE_ROUNDUP") === "1" ? { ...LIMITS, roundupHours: [0] } : LIMITS);
-  if (stories.length === 0 && roundup.length === 0) {
+  const force = env("MIXZONE_FORCE_ROUNDUP") === "1";
+  const breaking = breakingDue(state, now, force ? { ...LIMITS, feedHours: [0, 24] } : LIMITS);
+  const pool = roundupDue(state, now, force ? { ...LIMITS, roundupHours: [0] } : LIMITS).filter((s) => s !== breaking);
+  const roundup = pool.length >= LIMITS.minRoundup ? pool : [];
+  const reel = env("MIXZONE_REEL") !== "1"
+    ? []
+    : reelDue(state, now, force ? { ...LIMITS, reelHour: 0 } : LIMITS);
+  if (stories.length === 0 && roundup.length === 0 && reel.length === 0 && !breaking) {
     await saveState(statePath, state);
     console.log("nothing to post");
     return;
@@ -167,19 +174,51 @@ async function run() {
         console.error("story failed", s.key, String(error));
       }
     }
+    if (breaking) {
+      try {
+        const img = await render(browser, "transfer-check-feed.html", "feed", templateData(breaking, now));
+        const url = await d.host.upload(`${stamp}/feed-${slug(breaking)}.jpg`, img);
+        const mediaId = await d.ig.publish("feed", [url], singleCaption(breaking));
+        breaking.feedPostedStage = breaking.fact.stage;
+        state.posts.push({ at: new Date().toISOString(), format: "feed", keys: [breaking.key], mediaId });
+        console.log("feed posted", breaking.key, mediaId);
+      } catch (error) {
+        console.error("feed failed", breaking.key, String(error));
+      }
+    }
     if (roundup.length) {
       try {
         const urls: string[] = [];
+        const cover = await render(browser, "titel-feed.html", "feed", coverData(roundup, now));
+        urls.push(await d.host.upload(`${stamp}/roundup-0-cover.jpg`, cover));
         for (const [i, s] of roundup.entries()) {
           const img = await render(browser, "transfer-check-feed.html", "feed", templateData(s, now));
           urls.push(await d.host.upload(`${stamp}/roundup-${i + 1}-${slug(s)}.jpg`, img));
         }
+        const end = await render(browser, "folgen-feed.html", "feed", followData());
+        urls.push(await d.host.upload(`${stamp}/roundup-9-follow.jpg`, end));
         const mediaId = await d.ig.publish("carousel", urls, roundupCaption(roundup, now));
         for (const s of roundup) s.inRoundup = true;
         state.posts.push({ at: new Date().toISOString(), format: "carousel", keys: roundup.map((s) => s.key), mediaId });
         console.log("carousel posted", mediaId, roundup.length);
       } catch (error) {
         console.error("carousel failed", String(error));
+      }
+    }
+    if (reel.length) {
+      try {
+        const out = `${here}out/reel-${stamp}.mp4`;
+        await Deno.mkdir(`${here}out`, { recursive: true });
+        const music = pickMusic(await musicFiles(`${here}music`), now);
+        const r = await renderReel(browser, templatesDir, reelData(reel, now), out, music);
+        if (r.problems.length) throw new Error(`reel problems: ${r.problems.join(", ")}`);
+        const url = await d.host.upload(`${stamp}/reel.mp4`, r.video, "video/mp4");
+        const mediaId = await d.ig.publish("reel", [url], reelCaption(reel));
+        for (const s of reel) s.inReel = true;
+        state.posts.push({ at: new Date().toISOString(), format: "reel", keys: reel.map((s) => s.key), mediaId });
+        console.log("reel posted", mediaId, reel.length, `${r.seconds.toFixed(1)}s`, music ? `music ${music.split("/").pop()}` : "no music");
+      } catch (error) {
+        console.error("reel failed", String(error));
       }
     }
   } finally {

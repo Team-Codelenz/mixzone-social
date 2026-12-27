@@ -9,11 +9,13 @@ export interface Story {
   seenAt: string;
   storyPostedStage: Stage | null;
   inRoundup: boolean;
+  inReel?: boolean;
+  feedPostedStage?: Stage | null;
 }
 
 export interface PostLog {
   at: string;
-  format: "story" | "carousel";
+  format: "story" | "carousel" | "reel" | "feed";
   keys: string[];
   mediaId: string;
 }
@@ -31,6 +33,13 @@ export interface Limits {
   roundupHours: number[];
   minRoundup: number;
   maxRoundup: number;
+  reelHour: number;
+  minReel: number;
+  maxReel: number;
+  feedPerDay: number;
+  feedGapMinutes: number;
+  feedHours: [number, number];
+  breakingFee: number;
 }
 
 export const LIMITS: Limits = {
@@ -40,6 +49,13 @@ export const LIMITS: Limits = {
   roundupHours: [12, 19],
   minRoundup: 2,
   maxRoundup: 6,
+  reelHour: 18,
+  minReel: 2,
+  maxReel: 4,
+  feedPerDay: 4,
+  feedGapMinutes: 90,
+  feedHours: [8, 23],
+  breakingFee: 40,
 };
 
 export const STAGE_RANK: Record<Stage, number> = { rumour: 1, negotiation: 2, done: 3, confirmed: 4, collapsed: 5 };
@@ -91,6 +107,7 @@ export function upsertStory(state: State, fact: TransferFact, item: NewsItem, no
     link: item.link,
     seenAt: now.toISOString(),
     storyPostedStage: prev?.storyPostedStage ?? null,
+    feedPostedStage: prev?.feedPostedStage ?? null,
     inRoundup: prev ? prev.inRoundup && prev.fact.stage === fact.stage : false,
   };
   state.stories[key] = story;
@@ -120,10 +137,40 @@ export function roundupDue(state: State, now: Date, limits: Limits = LIMITS): St
   if (doneInSlot) return [];
   const cutoff = now.getTime() - 24 * 3600_000;
   const pool = Object.values(state.stories)
-    .filter((s) => !s.inRoundup && new Date(s.seenAt).getTime() >= cutoff)
+    .filter((s) => !s.inRoundup && s.feedPostedStage !== s.fact.stage && new Date(s.seenAt).getTime() >= cutoff)
     .sort((a, b) => STAGE_RANK[b.fact.stage] - STAGE_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))
     .slice(0, limits.maxRoundup);
   return pool.length >= limits.minRoundup ? pool : [];
+}
+
+export function isBreaking(s: Story, limits: Limits = LIMITS): boolean {
+  const f = s.fact;
+  if (f.stage === "done" || f.stage === "confirmed") return true;
+  return f.stage === "negotiation" && !f.is_loan && (f.fee_millions ?? 0) >= limits.breakingFee;
+}
+
+export function breakingDue(state: State, now: Date, limits: Limits = LIMITS): Story | null {
+  const { hour } = viennaParts(now);
+  if (hour < limits.feedHours[0] || hour >= limits.feedHours[1]) return null;
+  if (postsToday(state, "feed", now) >= limits.feedPerDay) return null;
+  const last = state.posts.filter((p) => p.format === "feed").map((p) => new Date(p.at).getTime()).sort((a, b) => b - a)[0];
+  if (last && now.getTime() - last < limits.feedGapMinutes * 60_000) return null;
+  const cutoff = now.getTime() - 4 * 3600_000;
+  return Object.values(state.stories)
+    .filter((s) => s.feedPostedStage !== s.fact.stage && !s.inRoundup && isBreaking(s, limits) && new Date(s.seenAt).getTime() >= cutoff)
+    .sort((a, b) => STAGE_RANK[b.fact.stage] - STAGE_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))[0] ?? null;
+}
+
+export function reelDue(state: State, now: Date, limits: Limits = LIMITS): Story[] {
+  const { hour } = viennaParts(now);
+  if (hour < limits.reelHour) return [];
+  if (postsToday(state, "reel", now) >= 1) return [];
+  const cutoff = now.getTime() - 24 * 3600_000;
+  const pool = Object.values(state.stories)
+    .filter((s) => !s.inReel && s.fact.stage !== "collapsed" && new Date(s.seenAt).getTime() >= cutoff)
+    .sort((a, b) => STAGE_RANK[b.fact.stage] - STAGE_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))
+    .slice(0, limits.maxReel);
+  return pool.length >= limits.minReel ? pool : [];
 }
 
 export function prune(state: State, now: Date): void {
