@@ -95,3 +95,26 @@ Deno.test("template data and caption follow the house rules", () => {
   assertEquals((caption.match(/#/g) ?? []).length, 3);
   assertEquals(viennaStamp(new Date("2026-07-01T10:00:00Z")), "2026-07-01T12:00");
 });
+
+Deno.test("article text keeps paragraphs and drops page chrome", async () => {
+  const { articleText, allowedArticle } = await import("./article.ts");
+  const html = `<html><head><script>var x = "<p>hidden script text that is long</p>";</script></head><body>
+<nav><p>Home Sport Football Scores Fixtures Tables</p></nav>
+<h2>Manchester United eye striker</h2>
+<p>Manchester United are considering a January move for Crystal Palace striker Jean-Philippe Mateta, 29.</p>
+<p>Manchester United are considering a January move for Crystal Palace striker Jean-Philippe Mateta, 29.</p>
+<p>Short</p>
+<p>Barcelona have also asked about the France international &amp; his availability &#x27;now&#x27;.</p>
+<footer><p>Copyright notice and terms of use for this website</p></footer></body></html>`;
+  const text = articleText(html);
+  assertEquals(text.split("\n"), [
+    "## Manchester United eye striker",
+    "Manchester United are considering a January move for Crystal Palace striker Jean-Philippe Mateta, 29.",
+    "Barcelona have also asked about the France international & his availability 'now'.",
+  ]);
+  assertEquals(articleText(html, 140).split("\n").length, 2);
+  assertEquals(allowedArticle("https://www.bbc.co.uk/sport/football/articles/abc"), true);
+  assertEquals(allowedArticle("https://www.skysports.com/football/news/1"), true);
+  assertEquals(allowedArticle("https://evil.example/bbc.co.uk"), false);
+  assertEquals(allowedArticle("not a url"), false);
+});

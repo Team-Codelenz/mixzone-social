@@ -2,6 +2,7 @@ import { Browser } from "../services/render-post/cdp.ts";
 import { renderJob } from "../services/render-post/render.ts";
 import { instagramPublisher, type InstagramPublisher, mockInstagramPublisher } from "../supabase/functions/_shared/instagram_client.ts";
 import { fetchFeeds, looksLikeTransfer } from "./rss.ts";
+import { fetchArticle } from "./article.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
 import { emptyState, LIMITS, newItems, prune, roundupDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
 import { roundupCaption, templateData } from "./content.ts";
@@ -121,18 +122,24 @@ async function run() {
   console.log(`feeds: ${items.length} new, ${transferish.length} transfer candidates, checking ${candidates.length}`);
 
   for (const it of candidates) {
-    let fact;
+    let facts;
+    const article = await fetchArticle(it.link);
     try {
-      fact = await d.extract(it);
+      facts = await d.extract(it, article);
     } catch (error) {
       console.error("extract stopped, items stay unseen:", String(error).slice(0, 200));
       break;
     }
     state.seen[it.id] = now.toISOString();
-    console.log("checked", it.title.slice(0, 80), "->", fact ? `${fact.is_transfer ? fact.stage : "no transfer"} ${fact.player_last_name ?? ""} ${fact.from_club ?? ""} > ${fact.to_club ?? ""}${fact.uncertain ? " (uncertain)" : ""}` : "no answer");
-    if (!fact || !usable(fact)) continue;
-    const s = upsertStory(state, fact, it, now);
-    console.log("story", s.key, fact.stage);
+    const found = facts.filter(usable);
+    console.log("checked", it.title.slice(0, 70), `| article ${article.length} chars | ${facts.length} moves, ${found.length} usable`);
+    for (const f of facts) {
+      console.log("  ", f.stage, f.player_last_name ?? "-", f.from_club ?? "-", ">", f.to_club ?? "-", usable(f) ? "ok" : "skip");
+    }
+    for (const fact of found) {
+      const s = upsertStory(state, fact, it, now);
+      console.log("story", s.key, fact.stage);
+    }
   }
 
   const stories = storiesToPost(state, now);
