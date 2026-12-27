@@ -11,6 +11,7 @@ export interface Story {
   inRoundup: boolean;
   inReel?: boolean;
   feedPostedStage?: Stage | null;
+  published?: string;
 }
 
 export interface PostLog {
@@ -122,6 +123,7 @@ export function upsertStory(state: State, fact: TransferFact, item: NewsItem, no
     source: item.source,
     link: item.link,
     seenAt: articleTime(item, now),
+    published: articleTime(item, now),
     storyPostedStage: prev?.storyPostedStage ?? null,
     feedPostedStage: prev?.feedPostedStage ?? null,
     inRoundup: prev ? prev.inRoundup && prev.fact.stage === fact.stage : false,
@@ -194,5 +196,13 @@ export function prune(state: State, now: Date): void {
   for (const [id, at] of Object.entries(state.seen)) if (new Date(at).getTime() < seenCutoff) delete state.seen[id];
   const storyCutoff = now.getTime() - 21 * 86400_000;
   for (const [k, s] of Object.entries(state.stories)) if (new Date(s.seenAt).getTime() < storyCutoff) delete state.stories[k];
+  for (const st of Object.values(state.stories)) {
+    if (st.published) continue;
+    st.published = st.seenAt;
+    st.storyPostedStage = st.fact.stage;
+    st.feedPostedStage = st.fact.stage;
+    st.inRoundup = true;
+    st.inReel = true;
+  }
   state.posts = state.posts.filter((p) => new Date(p.at).getTime() >= now.getTime() - 30 * 86400_000);
 }

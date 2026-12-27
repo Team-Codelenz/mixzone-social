@@ -1,7 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { looksLikeTransfer, parseRss } from "./rss.ts";
 import { sanitize, type TransferFact, usable } from "./extract.ts";
-import { emptyState, isFresh, roundupDue, storiesToPost, upsertStory } from "./plan.ts";
+import { emptyState, isFresh, prune, roundupDue, storiesToPost, upsertStory } from "./plan.ts";
 import { clubCode, roundupCaption, templateData, viennaStamp } from "./content.ts";
 
 const xml = `<rss><channel><item><title><![CDATA[Arsenal agree £50m deal for striker]]></title>
@@ -174,4 +174,14 @@ Deno.test("Story übernimmt das Erscheinungsdatum des Artikels", () => {
   const fact = { is_transfer: true, player_first_name: "A", player_last_name: "B", from_club: "X", to_club: "Y", stage: "rumour", fee_millions: null, fee_currency: "EUR", is_loan: false, position: null, age: null, league: null, from_color: null, to_color: null, summary: "", uncertain: false };
   const s = upsertStory(state, fact as never, { id: "1", source: "BBC Sport", title: "", summary: "", link: "", published: "2026-12-27T12:00:00.000Z" }, now);
   assertEquals(s.seenAt, "2026-12-27T12:00:00.000Z");
+});
+
+Deno.test("alte Stories aus dem Gedächtnis werden nicht mehr gepostet", () => {
+  const now = new Date("2026-12-27T15:00:00Z");
+  const state = emptyState();
+  const fact = { is_transfer: true, player_first_name: "A", player_last_name: "B", from_club: "X", to_club: "Y", stage: "done", fee_millions: null, fee_currency: "EUR", is_loan: false, position: null, age: null, league: null, from_color: null, to_color: null, summary: "", uncertain: false };
+  state.stories["b|y"] = { key: "b|y", fact: fact as never, source: "BBC Sport", link: "", seenAt: "2026-12-27T14:50:00Z", storyPostedStage: null, inRoundup: false };
+  prune(state, now);
+  assertEquals(storiesToPost(state, now).length, 0);
+  assertEquals(state.stories["b|y"].feedPostedStage, "done");
 });
