@@ -63,6 +63,8 @@ async function render(browser: Browser, template: string, format: string, data: 
   return result.images[0];
 }
 
+const ARCHIVE = /\b(all|every)\b.*\bdeals?\b|\bdone deals\b|\bdeals? (so far|from)\b|\bin review\b|\bwindow review\b/i;
+
 function roundRobin<T extends { source: string }>(list: T[]): T[] {
   const groups = new Map<string, T[]>();
   for (const it of list) groups.set(it.source, [...(groups.get(it.source) ?? []), it]);
@@ -116,7 +118,7 @@ async function run() {
   prune(state, now);
 
   const items = newItems(state, await fetchFeeds());
-  const transferish = items.filter(looksLikeTransfer);
+  const transferish = items.filter((it) => looksLikeTransfer(it) && !ARCHIVE.test(it.title));
   for (const it of items) if (!transferish.includes(it)) state.seen[it.id] = now.toISOString();
   const candidates = roundRobin(transferish).slice(0, maxExtract);
   console.log(`feeds: ${items.length} new, ${transferish.length} transfer candidates, checking ${candidates.length}`);

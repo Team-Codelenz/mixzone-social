@@ -16,6 +16,7 @@ export interface TransferFact {
   from_club: string | null;
   to_club: string | null;
   fee_millions: number | null;
+  fee_currency: "EUR" | "GBP" | "USD" | null;
   is_loan: boolean;
   stage: Stage;
   league: string | null;
@@ -36,6 +37,7 @@ export const FACT_SCHEMA = {
     from_club: { type: ["string", "null"] },
     to_club: { type: ["string", "null"] },
     fee_millions: { type: ["number", "null"] },
+    fee_currency: { type: ["string", "null"], enum: ["EUR", "GBP", "USD", null] },
     is_loan: { type: "boolean" },
     stage: { type: "string", enum: [...STAGES] },
     league: { type: ["string", "null"] },
@@ -53,6 +55,7 @@ export const FACT_SCHEMA = {
     "from_club",
     "to_club",
     "fee_millions",
+    "fee_currency",
     "is_loan",
     "stage",
     "league",
@@ -80,11 +83,13 @@ You get an item from a news feed: its headline and teaser, and usually the artic
 Return one entry in moves for every concrete player transfer between two named clubs that the text reports, at most 8, the most prominent first. Return an empty list when there is none. For each move extract:
 - the player's first and last name, position and age if given
 - the club the player leaves (from_club) and the club he would join (to_club), with their common English names
-- the fee in millions of euros if a fee is reported (convert pounds at 1.2), otherwise null
+- fee_millions: the reported fee in millions exactly as written in the text, and fee_currency: the currency it is written in (EUR, GBP or USD); both null when no fee is reported
 - is_loan when the move is a loan
 - the stage: rumour (interest, links, first contact), negotiation (talks, bids, offers, a bid rejected), done (an agreement between the clubs or personal terms agreed and a medical booked), confirmed (a club has officially announced it), collapsed (the move is off)
 - league: the league of to_club, written like "Premier League", "Bundesliga", "LaLiga", "Serie A", "Ligue 1", otherwise null
 - from_color and to_color: the main kit colour of each club as a hex code like #C8102E, or null if you are not sure
+
+Only report moves that are news on the publication date. Skip moves the text lists as already completed in an earlier window or month, for example in a list of all deals so far, an archive or a season review.
 
 Write summary as two short, neutral English sentences in your own words about that one move, British spelling, no quotes from the source, no emojis, no exclamation marks, nothing that reads like betting. When the text attributes the report to another outlet, you may name it, for example "according to The Times".
 
@@ -102,7 +107,8 @@ export type Extractor = (item: NewsItem, article?: string) => Promise<TransferFa
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 export function sanitize(f: TransferFact): TransferFact {
-  const fee = f.fee_millions;
+  const rate = f.fee_currency === "GBP" ? 1.2 : f.fee_currency === "USD" ? 0.92 : 1;
+  const fee = f.fee_millions === null ? null : f.fee_millions * rate;
   const age = f.age;
   return {
     ...f,
@@ -153,6 +159,7 @@ export function mockExtractor(): Extractor {
       from_club: "Sample Town",
       to_club: "Example United",
       fee_millions: 40,
+      fee_currency: "EUR",
       is_loan: false,
       stage: "negotiation",
       league: "Premier League",

@@ -19,6 +19,7 @@ function fact(over: Partial<TransferFact> = {}): TransferFact {
     from_club: "Sporting Almada",
     to_club: "FC Nordhafen",
     fee_millions: 64,
+    fee_currency: "GBP",
     is_loan: false,
     stage: "negotiation",
     league: "Premier League",
