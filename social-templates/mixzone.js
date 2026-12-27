@@ -534,7 +534,7 @@
       : '<span class="fee open">' + (loan ? T_.pkLoan : T_.feeOpen) + '</span><span class="cap">' + (loan ? T_.pkLoanCap : T_.feeOpenCap) + "</span>";
     return '<div class="post pk fmt-feed' + (dark ? " ink" : " lt") + '" style="background:' + bg + '">' +
       '<div class="top">' + logo(dark) + '<span class="dt">' + esc(fdate(d.zeit)) + "</span></div>" +
-      '<span class="pill ' + s.c + '">' + s.t + "</span>" +
+      sbar(d.stufe) + '<span class="pill ' + s.c + '">' + s.t + "</span>" +
       '<div class="hl"><p class="fn">' + esc(d.spieler.vorname) + '</p><p class="ln" data-fit="300,110">' + esc(d.spieler.nachname) + '</p><p class="tl" data-fit="72,40">' + line + "</p></div>" +
       band(d.von, d.nach, { shadeTo: true }) +
       '<div class="low"><div class="fe">' + fee + '</div><span class="who">' + esc(d.quelle.name) + "</span></div>" +

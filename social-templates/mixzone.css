@@ -375,10 +375,12 @@ ol, ul { list-style: none; }
 
 .pk { padding: 60px 0 52px; color: #fff; }
 .pk.lt { color: var(--ink); }
-.pk > .top, .pk > .pill, .pk > .hl, .pk > .low, .pk > .q { margin-left: 64px; margin-right: 64px; }
+.pk > .top, .pk > .sbar, .pk > .pill, .pk > .hl, .pk > .low, .pk > .q { margin-left: 64px; margin-right: 64px; }
 .pk .top { display: flex; justify-content: space-between; align-items: center; font-size: 30px; flex: none; }
 .pk .top .dt { font-size: 28px; font-weight: 600; opacity: .78; }
-.pk .pill { align-self: flex-start; margin-top: 64px; font-size: 40px; font-weight: 800; letter-spacing: -.01em; line-height: 1; padding: 16px 26px 18px; border-radius: 10px; background: #fff; color: var(--ink); flex: none; }
+.pk .sbar { margin-top: 56px; --sh: 26px; --sg: 10px; --sb: 5px; }
+.pk.lt .sbar.fix { color: var(--ink); }
+.pk .pill { align-self: flex-start; margin-top: 30px; font-size: 40px; font-weight: 800; letter-spacing: -.01em; line-height: 1; padding: 16px 26px 18px; border-radius: 10px; background: #fff; color: var(--ink); flex: none; }
 .pk .pill.fix { background: var(--o); color: var(--ink); }
 .pk .pill.gep { background: rgba(255,255,255,.22); color: #fff; }
 .pk.lt .pill { background: var(--ink); color: #fff; }
