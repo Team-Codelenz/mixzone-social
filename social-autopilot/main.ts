@@ -1,7 +1,7 @@
 import { Browser } from "../services/render-post/cdp.ts";
 import { renderJob } from "../services/render-post/render.ts";
 import { instagramPublisher, type InstagramPublisher, mockInstagramPublisher } from "../supabase/functions/_shared/instagram_client.ts";
-import { fetchFeeds, looksLikeTransfer } from "./rss.ts";
+import { fetchFeeds, fetchInstagramJournalists, looksLikeTransfer } from "./rss.ts";
 import { fetchArticle } from "./article.ts";
 import { musicFiles, pickMusic, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
@@ -118,7 +118,11 @@ async function run() {
   const state = await loadState(statePath);
   prune(state, now);
 
-  const items = newItems(state, await fetchFeeds());
+  const igToken = env("META_ACCESS_TOKEN");
+  const igUser = env("META_IG_USER_ID");
+  const journalists = igToken && igUser ? await fetchInstagramJournalists(igToken, igUser, env("META_GRAPH_VERSION") ?? "v24.0") : [];
+  console.log(`instagram journalists: ${journalists.length} posts`);
+  const items = newItems(state, [...journalists, ...await fetchFeeds()]);
   const transferish = items.filter((it) => isFresh(it, now) && looksLikeTransfer(it) && !ARCHIVE.test(it.title));
   for (const it of items) if (!transferish.includes(it)) state.seen[it.id] = now.toISOString();
   const candidates = roundRobin(transferish).slice(0, maxExtract);
@@ -126,7 +130,7 @@ async function run() {
 
   for (const it of candidates) {
     let facts;
-    const article = it.link.includes("news.google.com") ? "" : await fetchArticle(it.link);
+    const article = /news\.google\.com|instagram\.com/.test(it.link) ? "" : await fetchArticle(it.link);
     try {
       facts = await d.extract(it, article);
     } catch (error) {

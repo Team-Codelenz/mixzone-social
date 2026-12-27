@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
-import { journalistItems, looksLikeTransfer, parseRss } from "./rss.ts";
+import { instagramItems, journalistItems, looksLikeTransfer, parseRss } from "./rss.ts";
 import { sanitize, type TransferFact, usable } from "./extract.ts";
 import { emptyState, isFresh, prune, roundupDue, storiesToPost, upsertStory } from "./plan.ts";
 import { clubCode, roundupCaption, templateData, viennaStamp } from "./content.ts";
@@ -194,4 +194,15 @@ Deno.test("Journalisten-Meldungen nur mit Namen im Titel, ohne Seitennamen", () 
   ], "Romano");
   assertEquals(out.length, 1);
   assertEquals(out[0].title, "Fabrizio Romano confirms Man Utd contact for Bassey");
+});
+
+Deno.test("Instagram-Posts der Journalisten werden zu Meldungen", () => {
+  const out = instagramItems([
+    { id: "9", caption: "Agreed: Player X joins Club Y.\nMedical booked.", timestamp: "2026-12-27T17:00:00+0000", permalink: "https://www.instagram.com/p/abc/" },
+    { id: "8", permalink: "https://www.instagram.com/p/def/" },
+  ], "Fabrizio Romano");
+  assertEquals(out.length, 1);
+  assertEquals(out[0].source, "Fabrizio Romano");
+  assertEquals(out[0].title, "Agreed: Player X joins Club Y. Medical booked.");
+  assertEquals(out[0].published, "2026-12-27T17:00:00.000Z");
 });

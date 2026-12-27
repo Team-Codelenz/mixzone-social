@@ -60,6 +60,9 @@ const TRANSFER_WORDS = [
   "exit",
   "leave",
   "linked",
+  "here we go",
+  "agreed",
+  "verbal",
 ];
 
 export function decode(s: string): string {
@@ -126,4 +129,56 @@ export async function fetchFeeds(feeds: Feed[] = FEEDS, fetcher: typeof fetch = 
     }
   }
   return all;
+}
+
+export const INSTAGRAM_JOURNALISTS: Record<string, string> = {
+  fabrizioromano: "Fabrizio Romano",
+  plettigoal: "Florian Plettenberg",
+  gianlucadimarzio: "Gianluca Di Marzio",
+  matteomoretto: "Matteo Moretto",
+  davidornstein: "David Ornstein",
+};
+
+export async function fetchInstagramJournalists(
+  token: string,
+  igUser: string,
+  version: string,
+  accounts: Record<string, string> = INSTAGRAM_JOURNALISTS,
+  fetcher: typeof fetch = fetch,
+): Promise<NewsItem[]> {
+  const all: NewsItem[] = [];
+  for (const [username, name] of Object.entries(accounts)) {
+    try {
+      const url = new URL(`https://graph.facebook.com/${version}/${igUser}`);
+      url.searchParams.set("fields", `business_discovery.username(${username}){media.limit(8){id,caption,timestamp,permalink}}`);
+      url.searchParams.set("access_token", token);
+      const res = await fetcher(url);
+      const body = await res.json();
+      if (!res.ok) {
+        console.warn("instagram", username, res.status, JSON.stringify(body.error?.message ?? body).slice(0, 160));
+        continue;
+      }
+      all.push(...instagramItems(body.business_discovery?.media?.data ?? [], name));
+    } catch (error) {
+      console.warn("instagram", username, String(error).slice(0, 160));
+    }
+  }
+  return all;
+}
+
+export function instagramItems(media: { id: string; caption?: string; timestamp?: string; permalink?: string }[], name: string): NewsItem[] {
+  return media
+    .filter((m) => m.caption && m.permalink)
+    .map((m) => {
+      const caption = m.caption!.replace(/\s+/g, " ").trim();
+      const date = m.timestamp ? new Date(m.timestamp) : null;
+      return {
+        id: `IG|${m.id}`,
+        source: name,
+        title: caption.slice(0, 160),
+        summary: caption.slice(0, 600),
+        link: m.permalink!,
+        published: date && !isNaN(date.getTime()) ? date.toISOString() : "",
+      };
+    });
 }
