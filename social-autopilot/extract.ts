@@ -37,7 +37,7 @@ export const FACT_SCHEMA = {
     from_club: { type: ["string", "null"] },
     to_club: { type: ["string", "null"] },
     fee_millions: { type: ["number", "null"] },
-    fee_currency: { type: ["string", "null"], enum: ["EUR", "GBP", "USD", null] },
+    fee_currency: { anyOf: [{ type: "string", enum: ["EUR", "GBP", "USD"] }, { type: "null" }] },
     is_loan: { type: "boolean" },
     stage: { type: "string", enum: [...STAGES] },
     league: { type: ["string", "null"] },
