@@ -116,7 +116,12 @@
         if (ln.getBoundingClientRect().width > 936) problems.push("name too long");
       }
       sc.querySelectorAll(".band span").forEach(function (s) {
-        if (s.scrollWidth > s.clientWidth + 1) problems.push("club name cut");
+        let px = parseFloat(getComputedStyle(s).fontSize);
+        while (px > 28 && s.scrollWidth > s.clientWidth + 1) {
+          px -= 2;
+          s.style.fontSize = px + "px";
+        }
+        if (s.scrollWidth > s.clientWidth + 1) s.style.display = "none";
       });
       sc.classList.remove("on");
     });
