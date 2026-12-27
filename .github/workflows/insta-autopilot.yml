@@ -9,6 +9,10 @@ on:
         description: "Dry run, nothing is posted"
         type: boolean
         default: true
+      chain:
+        description: "Start the next live run 5 minutes after this one"
+        type: boolean
+        default: false
 
 concurrency:
   group: insta-autopilot
@@ -63,3 +67,18 @@ jobs:
           path: social-autopilot/out/
           if-no-files-found: ignore
           retention-days: 3
+
+  next:
+    needs: run
+    if: always() && github.event_name == 'workflow_dispatch' && !inputs.dry && inputs.chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Wait and start next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 240
+          gh workflow run insta-autopilot.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f dry=false -f chain=true
