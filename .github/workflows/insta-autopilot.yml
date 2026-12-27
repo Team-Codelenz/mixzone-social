@@ -48,7 +48,6 @@ jobs:
           MIXZONE_FORCE_ROUNDUP: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '1' || '0' }}
           MIXZONE_REQUIRE_LIVE: ${{ github.event_name == 'schedule' && '1' || '0' }}
           MIXZONE_STATE: ${{ github.workspace }}/social-autopilot/state.json
-          MIXZONE_REEL: '1'
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
