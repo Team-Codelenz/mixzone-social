@@ -157,7 +157,9 @@ export async function fetchInstagramJournalists(
         console.warn("instagram", username, res.status, JSON.stringify(body.error?.message ?? body).slice(0, 160));
         continue;
       }
-      all.push(...instagramItems(body.business_discovery?.media?.data ?? [], name));
+      const media = body.business_discovery?.media?.data ?? [];
+      console.log("instagram", username, media.length, "newest", media[0]?.timestamp ?? "-");
+      all.push(...instagramItems(media, name));
     } catch (error) {
       console.warn("instagram", username, String(error).slice(0, 160));
     }
