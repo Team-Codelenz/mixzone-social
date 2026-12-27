@@ -1,0 +1,4 @@
+out/
+social-autopilot/state.json
+.env
+.env.*

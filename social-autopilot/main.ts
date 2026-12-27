@@ -1,0 +1,139 @@
+import { Browser } from "../services/render-post/cdp.ts";
+import { renderJob } from "../services/render-post/render.ts";
+import { instagramPublisher, type InstagramPublisher, mockInstagramPublisher } from "../supabase/functions/_shared/instagram_client.ts";
+import { fetchFeeds, looksLikeTransfer } from "./rss.ts";
+import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
+import { emptyState, LIMITS, newItems, prune, roundupDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
+import { roundupCaption, templateData } from "./content.ts";
+import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
+
+const env = (name: string) => {
+  const v = Deno.env.get(name);
+  return v && v.trim() ? v.trim() : undefined;
+};
+
+const here = new URL(".", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+const templatesDir = env("MIXZONE_TEMPLATES_DIR") ?? `${here}../social-templates`;
+const chrome = env("CHROME_PATH") ?? "google-chrome";
+const maxExtract = Number(env("MIXZONE_MAX_EXTRACT") ?? "12");
+
+async function loadState(statePath: string): Promise<State> {
+  try {
+    return { ...emptyState(), ...JSON.parse(await Deno.readTextFile(statePath)) };
+  } catch {
+    return emptyState();
+  }
+}
+
+async function saveState(statePath: string, state: State) {
+  await Deno.writeTextFile(statePath, JSON.stringify(state, null, 1) + "\n");
+}
+
+interface Deps {
+  extract: Extractor;
+  host: ImageHost;
+  ig: InstagramPublisher;
+  live: boolean;
+}
+
+function deps(): Deps {
+  const dry = env("MIXZONE_DRY") === "1";
+  const anthropic = env("ANTHROPIC_API_KEY");
+  const token = env("META_ACCESS_TOKEN");
+  const igUser = env("META_IG_USER_ID");
+  const sbUrl = env("SUPABASE_URL");
+  const sbKey = env("SUPABASE_SERVICE_ROLE_KEY");
+  const live = !dry && !!(anthropic && token && igUser && sbUrl && sbKey);
+  if (!live) console.log("dry run: nothing is posted", { anthropic: !!anthropic, token: !!token, igUser: !!igUser, sbUrl: !!sbUrl, sbKey: !!sbKey });
+  const log: string[] = [];
+  return {
+    extract: anthropic && !dry ? claudeExtractor(anthropic) : mockExtractor(),
+    host: live ? supabaseHost(sbUrl!, sbKey!) : localHost(`${here}out`),
+    ig: live
+      ? instagramPublisher({ accessToken: token!, igUserId: igUser!, graphVersion: env("META_GRAPH_VERSION") ?? "v24.0" })
+      : mockInstagramPublisher(log),
+    live,
+  };
+}
+
+async function render(browser: Browser, template: string, format: string, data: Record<string, unknown>) {
+  const result = await renderJob(browser, templatesDir, { template, format, slides: 1, data, type: "jpeg" });
+  if (result.problems.length || result.images.length !== 1) throw new Error(`render: ${result.problems.join(" | ") || "no image"}`);
+  return result.images[0];
+}
+
+async function run() {
+  const now = new Date();
+  const d = deps();
+  if (!d.live && env("MIXZONE_REQUIRE_LIVE") === "1") {
+    console.log("keys missing, scheduled run skipped");
+    return;
+  }
+  const statePath = d.live ? env("MIXZONE_STATE") ?? `${here}state.json` : `${here}out/state-dry.json`;
+  await Deno.mkdir(statePath.slice(0, statePath.lastIndexOf("/")), { recursive: true });
+  const state = await loadState(statePath);
+  prune(state, now);
+
+  const items = newItems(state, await fetchFeeds());
+  const candidates = items.filter(looksLikeTransfer).slice(0, maxExtract);
+  for (const it of items) if (!candidates.includes(it)) state.seen[it.id] = now.toISOString();
+  console.log(`feeds: ${items.length} new, ${candidates.length} transfer candidates`);
+
+  for (const it of candidates) {
+    const fact = await d.extract(it);
+    state.seen[it.id] = now.toISOString();
+    if (!fact || !usable(fact)) continue;
+    const s = upsertStory(state, fact, it, now);
+    console.log("story", s.key, fact.stage);
+  }
+
+  const stories = storiesToPost(state, now);
+  const roundup = roundupDue(state, now, env("MIXZONE_FORCE_ROUNDUP") === "1" ? { ...LIMITS, roundupHours: [0] } : LIMITS);
+  if (stories.length === 0 && roundup.length === 0) {
+    await saveState(statePath, state);
+    console.log("nothing to post");
+    return;
+  }
+
+  const stamp = now.toISOString().replace(/[:.]/g, "-");
+  const browser = await Browser.launch(chrome);
+  try {
+    for (const s of stories) {
+      try {
+        const img = await render(browser, "transfer-check-story.html", "story", templateData(s, now));
+        const url = await d.host.upload(`${stamp}/story-${slug(s)}.jpg`, img);
+        const mediaId = await d.ig.publish("story", [url], "");
+        s.storyPostedStage = s.fact.stage;
+        state.posts.push({ at: new Date().toISOString(), format: "story", keys: [s.key], mediaId });
+        console.log("story posted", s.key, mediaId);
+      } catch (error) {
+        console.error("story failed", s.key, String(error));
+      }
+    }
+    if (roundup.length) {
+      try {
+        const urls: string[] = [];
+        for (const [i, s] of roundup.entries()) {
+          const img = await render(browser, "transfer-check-feed.html", "feed", templateData(s, now));
+          urls.push(await d.host.upload(`${stamp}/roundup-${i + 1}-${slug(s)}.jpg`, img));
+        }
+        const mediaId = await d.ig.publish("carousel", urls, roundupCaption(roundup, now));
+        for (const s of roundup) s.inRoundup = true;
+        state.posts.push({ at: new Date().toISOString(), format: "carousel", keys: roundup.map((s) => s.key), mediaId });
+        console.log("carousel posted", mediaId, roundup.length);
+      } catch (error) {
+        console.error("carousel failed", String(error));
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  if (!d.live) console.log("dry run done, images in", `${here}out`);
+  await saveState(statePath, state);
+}
+
+function slug(s: Story): string {
+  return s.key.replace(/[^a-z0-9]+/g, "-").slice(0, 40);
+}
+
+if (import.meta.main) await run();

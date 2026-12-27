@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mixzone: Transfer-Check, Instagram Story 1080x1920</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mixzone.css">
+<script>
+const DATA = {
+  lang: "en",
+  stufe: "verhandlung",
+  zeit: "2026-12-26T14:02",
+  spieler: { vorname: "Tomás", nachname: "Varga", info: "Attacking midfielder, 23" },
+  von: { kurz: "SPA", name: "Sporting Almada", farbe: "#0F7A4A" },
+  nach: { kurz: "FCN", name: "FC Nordhafen", farbe: "#1C3F8C" },
+  abloese: { mio: 64, text: "Reported fee" },
+  quelle: { name: "Sample Reporter", quote: 86, letzte10: "TTTTTFTTTT", bewertet: 48, beispielwert: true },
+  zusammenfassung: "Nordhafen and Almada are negotiating the fee. Personal terms on a contract until 2031 have been discussed.",
+  hinweis: "Link in bio"
+};
+</script>
+</head>
+<body class="fmt-story">
+<div id="post"></div>
+<script src="mixzone.js"></script>
+<script>Mixzone.render("transfer-check", "story", DATA);</script>
+</body>
+</html>
