@@ -5,7 +5,7 @@ import { fetchFeeds, looksLikeTransfer } from "./rss.ts";
 import { fetchArticle } from "./article.ts";
 import { musicFiles, pickMusic, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
-import { breakingDue, emptyState, LIMITS, newItems, prune, reelDue, roundupDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
+import { breakingDue, emptyState, isFresh, LIMITS, newItems, prune, reelDue, roundupDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
 import { coverData, followData, reelCaption, reelData, roundupCaption, singleCaption, templateData } from "./content.ts";
 import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
 
@@ -119,10 +119,10 @@ async function run() {
   prune(state, now);
 
   const items = newItems(state, await fetchFeeds());
-  const transferish = items.filter((it) => looksLikeTransfer(it) && !ARCHIVE.test(it.title));
+  const transferish = items.filter((it) => isFresh(it, now) && looksLikeTransfer(it) && !ARCHIVE.test(it.title));
   for (const it of items) if (!transferish.includes(it)) state.seen[it.id] = now.toISOString();
   const candidates = roundRobin(transferish).slice(0, maxExtract);
-  console.log(`feeds: ${items.length} new, ${transferish.length} transfer candidates, checking ${candidates.length}`);
+  console.log(`feeds: ${items.length} new, ${items.filter((it) => !isFresh(it, now)).length} too old, ${transferish.length} transfer candidates, checking ${candidates.length}`);
 
   for (const it of candidates) {
     let facts;

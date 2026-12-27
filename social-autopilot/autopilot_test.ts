@@ -1,7 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { looksLikeTransfer, parseRss } from "./rss.ts";
 import { sanitize, type TransferFact, usable } from "./extract.ts";
-import { emptyState, roundupDue, storiesToPost, upsertStory } from "./plan.ts";
+import { emptyState, isFresh, roundupDue, storiesToPost, upsertStory } from "./plan.ts";
 import { clubCode, roundupCaption, templateData, viennaStamp } from "./content.ts";
 
 const xml = `<rss><channel><item><title><![CDATA[Arsenal agree £50m deal for striker]]></title>
@@ -159,4 +159,11 @@ Deno.test("big agreed moves get one feed post in daytime, then wait for the gap"
   assert(cap.includes("Follow @mixedzone_football"));
   assert(!/here we go/i.test(cap));
   assertEquals(hashtags([s]), "#TransferNews #FootballTransfers #PremierLeague #Nordhafen #SportingAlmada #Mixzone");
+});
+
+Deno.test("alte Meldungen werden nicht mehr gepostet", () => {
+  const now = new Date("2026-12-27T15:00:00Z");
+  assertEquals(isFresh({ published: "2026-12-27T10:00:00Z" }, now), true);
+  assertEquals(isFresh({ published: "2026-12-23T15:00:00Z" }, now), false);
+  assertEquals(isFresh({ published: "" }, now), true);
 });

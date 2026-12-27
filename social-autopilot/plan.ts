@@ -42,6 +42,15 @@ export interface Limits {
   breakingFee: number;
 }
 
+export const MAX_ITEM_AGE_HOURS = 6;
+
+export function isFresh(item: { published: string }, now: Date): boolean {
+  if (!item.published) return true;
+  const t = new Date(item.published).getTime();
+  if (isNaN(t)) return true;
+  return now.getTime() - t <= MAX_ITEM_AGE_HOURS * 3_600_000;
+}
+
 export const LIMITS: Limits = {
   storiesPerDay: 8,
   carouselsPerDay: 2,
