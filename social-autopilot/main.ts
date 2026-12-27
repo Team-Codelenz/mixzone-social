@@ -47,7 +47,7 @@ function deps(): Deps {
   if (!live) console.log("dry run: nothing is posted", { anthropic: !!anthropic, token: !!token, igUser: !!igUser, sbUrl: !!sbUrl, sbKey: !!sbKey });
   const log: string[] = [];
   return {
-    extract: anthropic && !dry ? claudeExtractor(anthropic) : mockExtractor(),
+    extract: anthropic ? claudeExtractor(anthropic) : mockExtractor(),
     host: live ? supabaseHost(sbUrl!, sbKey!) : localHost(`${here}out`),
     ig: live
       ? instagramPublisher({ accessToken: token!, igUserId: igUser!, graphVersion: env("META_GRAPH_VERSION") ?? "v24.0" })
@@ -60,6 +60,37 @@ async function render(browser: Browser, template: string, format: string, data: 
   const result = await renderJob(browser, templatesDir, { template, format, slides: 1, data, type: "jpeg" });
   if (result.problems.length || result.images.length !== 1) throw new Error(`render: ${result.problems.join(" | ") || "no image"}`);
   return result.images[0];
+}
+
+async function check() {
+  const token = env("META_ACCESS_TOKEN");
+  const igUser = env("META_IG_USER_ID");
+  const version = env("META_GRAPH_VERSION") ?? "v24.0";
+  if (token && igUser) {
+    const url = new URL(`https://graph.facebook.com/${version}/${igUser}`);
+    url.searchParams.set("fields", "username,media_count");
+    url.searchParams.set("access_token", token);
+    const res = await fetch(url);
+    const body = await res.json();
+    console.log("check meta:", res.status, res.ok ? JSON.stringify(body) : JSON.stringify(body.error ?? body).slice(0, 300));
+    const lim = new URL(`https://graph.facebook.com/${version}/${igUser}/content_publishing_limit`);
+    lim.searchParams.set("access_token", token);
+    const lr = await fetch(lim);
+    console.log("check publishing limit:", lr.status, (await lr.text()).slice(0, 300));
+  } else console.log("check meta: missing");
+  const sbUrl = env("SUPABASE_URL");
+  const sbKey = env("SUPABASE_SERVICE_ROLE_KEY");
+  if (sbUrl && sbKey) {
+    try {
+      const jpeg = Uint8Array.from(atob("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA="), (c) => c.charCodeAt(0));
+      const url = await supabaseHost(sbUrl, sbKey).upload("check/ping.jpg", jpeg);
+      const head = await fetch(url, { method: "HEAD" });
+      console.log("check storage:", head.status, url);
+    } catch (error) {
+      console.log("check storage failed:", String(error).slice(0, 300));
+    }
+  } else console.log("check storage: missing");
+  console.log("check anthropic:", env("ANTHROPIC_API_KEY") ? "set" : "missing");
 }
 
 async function run() {
@@ -136,4 +167,7 @@ function slug(s: Story): string {
   return s.key.replace(/[^a-z0-9]+/g, "-").slice(0, 40);
 }
 
-if (import.meta.main) await run();
+if (import.meta.main) {
+  if (env("MIXZONE_CHECK") === "1") await check();
+  await run();
+}

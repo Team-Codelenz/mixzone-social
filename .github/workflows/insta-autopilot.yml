@@ -37,6 +37,8 @@ jobs:
         env:
           CHROME_PATH: google-chrome
           MIXZONE_DRY: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '1' || '0' }}
+          MIXZONE_CHECK: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+          MIXZONE_FORCE_ROUNDUP: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '1' || '0' }}
           MIXZONE_REQUIRE_LIVE: ${{ github.event_name == 'schedule' && '1' || '0' }}
           MIXZONE_STATE: ${{ github.workspace }}/social-autopilot/state.json
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
