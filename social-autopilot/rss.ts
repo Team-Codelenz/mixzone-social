@@ -135,7 +135,6 @@ export const INSTAGRAM_JOURNALISTS: Record<string, string> = {
   fabrizioromano: "Fabrizio Romano",
   plettigoal: "Florian Plettenberg",
   gianlucadimarzio: "Gianluca Di Marzio",
-  matteomoretto: "Matteo Moretto",
   davidornstein: "David Ornstein",
 };
 
