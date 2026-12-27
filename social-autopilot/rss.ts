@@ -22,6 +22,11 @@ export const FEEDS: Feed[] = [
     journalist: name.split(" ").slice(-1)[0],
     url: `https://news.google.com/rss/search?q=${encodeURIComponent(`"${name}" when:1d`)}&hl=en-GB&gl=GB&ceid=GB:en`,
   })),
+  {
+    source: "Fabrizio Romano",
+    journalist: "here we go",
+    url: `https://news.google.com/rss/search?q=${encodeURIComponent(`"here we go" when:1d`)}&hl=en-GB&gl=GB&ceid=GB:en`,
+  },
 ];
 
 export function journalistItems(items: NewsItem[], surname: string): NewsItem[] {

@@ -224,3 +224,14 @@ Deno.test("fett formatierte Instagram-Texte werden als normaler Text gelesen", a
   assert(it.title.includes("BREAKING: Here we go"));
   assert(looksLikeTransfer(it));
 });
+
+Deno.test("Berichte über ein Here we go werden auch ohne Romano im Titel erkannt", () => {
+  const items = journalistItems([
+    { id: "g1", source: "Fabrizio Romano", title: "Manchester City reach agreement to sign Girona teenager Junior Holmes Zamorano, here we go - Tribuna.com", summary: "x", link: "https://tribuna.com/a", published: "2026-12-27T20:00:00Z" },
+    { id: "g2", source: "Fabrizio Romano", title: "Here we go again for Arsenal injuries - Outlet", summary: "x", link: "https://x.com/b", published: "2026-12-27T20:00:00Z" },
+    { id: "g3", source: "Fabrizio Romano", title: "City sign striker - Outlet", summary: "x", link: "https://x.com/c", published: "2026-12-27T20:00:00Z" },
+  ], "here we go");
+  assertEquals(items.map((it) => it.id), ["g1", "g2"]);
+  assertEquals(items[0].title, "Manchester City reach agreement to sign Girona teenager Junior Holmes Zamorano, here we go");
+  assert(looksLikeTransfer(items[0]));
+});
