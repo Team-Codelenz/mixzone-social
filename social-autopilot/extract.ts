@@ -110,21 +110,22 @@ export function usable(f: TransferFact): boolean {
 export function claudeExtractor(apiKey: string): Extractor {
   const client = new Anthropic({ apiKey });
   return async (item) => {
+    let response;
     try {
-      const response = await client.messages.parse({
+      response = await client.messages.parse({
         model: MODEL,
         max_tokens: 2000,
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content: buildMessage(item) }],
         output_config: { format: jsonSchemaOutputFormat(FACT_SCHEMA, { transform: false }), effort: "low" },
       });
-      if (response.stop_reason !== "end_turn") return null;
-      const parsed = response.parsed_output as TransferFact | null;
-      return parsed ? sanitize(parsed) : null;
     } catch (error) {
-      console.warn("extract", item.id, String(error));
-      return null;
+      if (error instanceof SyntaxError) return null;
+      throw error;
     }
+    if (response.stop_reason !== "end_turn") return null;
+    const parsed = response.parsed_output as TransferFact | null;
+    return parsed ? sanitize(parsed) : null;
   };
 }
 

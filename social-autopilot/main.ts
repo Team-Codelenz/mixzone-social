@@ -111,7 +111,13 @@ async function run() {
   console.log(`feeds: ${items.length} new, ${candidates.length} transfer candidates`);
 
   for (const it of candidates) {
-    const fact = await d.extract(it);
+    let fact;
+    try {
+      fact = await d.extract(it);
+    } catch (error) {
+      console.error("extract stopped, items stay unseen:", String(error).slice(0, 200));
+      break;
+    }
     state.seen[it.id] = now.toISOString();
     if (!fact || !usable(fact)) continue;
     const s = upsertStory(state, fact, it, now);
