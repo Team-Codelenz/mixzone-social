@@ -60,6 +60,8 @@ export const LIMITS: Limits = {
 
 export const STAGE_RANK: Record<Stage, number> = { rumour: 1, negotiation: 2, done: 3, confirmed: 4, collapsed: 5 };
 
+const HOOK_RANK: Record<Stage, number> = { collapsed: 0, rumour: 1, negotiation: 2, done: 3, confirmed: 4 };
+
 export function emptyState(): State {
   return { seen: {}, stories: {}, posts: [] };
 }
@@ -138,7 +140,7 @@ export function roundupDue(state: State, now: Date, limits: Limits = LIMITS): St
   const cutoff = now.getTime() - 24 * 3600_000;
   const pool = Object.values(state.stories)
     .filter((s) => !s.inRoundup && s.feedPostedStage !== s.fact.stage && new Date(s.seenAt).getTime() >= cutoff)
-    .sort((a, b) => STAGE_RANK[b.fact.stage] - STAGE_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))
+    .sort((a, b) => HOOK_RANK[b.fact.stage] - HOOK_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))
     .slice(0, limits.maxRoundup);
   return pool.length >= limits.minRoundup ? pool : [];
 }

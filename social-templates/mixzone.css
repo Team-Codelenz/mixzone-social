@@ -371,3 +371,4 @@ ol, ul { list-style: none; }
 .ti.many .sub { margin-top: 20px; font-size: 36px; }
 .ti.many .mv li { padding: 12px 0; }
 .ti.many .sw { margin-top: 28px; }
+.ti .mv .stw.gep { color: rgba(255,255,255,.62); }
