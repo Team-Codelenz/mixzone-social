@@ -126,7 +126,7 @@ async function run() {
 
   for (const it of candidates) {
     let facts;
-    const article = await fetchArticle(it.link);
+    const article = it.link.includes("news.google.com") ? "" : await fetchArticle(it.link);
     try {
       facts = await d.extract(it, article);
     } catch (error) {

@@ -1,6 +1,7 @@
 export interface Feed {
   source: string;
   url: string;
+  journalist?: string;
 }
 
 export interface NewsItem {
@@ -16,7 +17,19 @@ export const FEEDS: Feed[] = [
   { source: "BBC Sport", url: "https://feeds.bbci.co.uk/sport/football/rss.xml" },
   { source: "Sky Sports", url: "https://www.skysports.com/rss/11095" },
   { source: "ESPN", url: "https://www.espn.com/espn/rss/soccer/news" },
+  ...["Fabrizio Romano", "Florian Plettenberg", "David Ornstein", "Matteo Moretto", "Gianluca Di Marzio"].map((name) => ({
+    source: name,
+    journalist: name.split(" ").slice(-1)[0],
+    url: `https://news.google.com/rss/search?q=${encodeURIComponent(`"${name}" when:1d`)}&hl=en-GB&gl=GB&ceid=GB:en`,
+  })),
 ];
+
+export function journalistItems(items: NewsItem[], surname: string): NewsItem[] {
+  const re = new RegExp(`\\b${surname}\\b`, "i");
+  return items
+    .filter((it) => re.test(it.title))
+    .map((it) => ({ ...it, title: it.title.replace(/ - [^-]+$/, "").trim(), summary: "" }));
+}
 
 const TRANSFER_WORDS = [
   "transfer",
@@ -39,6 +52,14 @@ const TRANSFER_WORDS = [
   "contract",
   "release clause",
   "rejected",
+  "interest",
+  "admire",
+  "enquir",
+  "contact",
+  "january",
+  "exit",
+  "leave",
+  "linked",
 ];
 
 export function decode(s: string): string {
@@ -98,7 +119,8 @@ export async function fetchFeeds(feeds: Feed[] = FEEDS, fetcher: typeof fetch = 
         console.warn("feed", feed.source, res.status);
         continue;
       }
-      all.push(...parseRss(await res.text(), feed.source));
+      const items = parseRss(await res.text(), feed.source);
+      all.push(...(feed.journalist ? journalistItems(items, feed.journalist) : items));
     } catch (error) {
       console.warn("feed", feed.source, String(error));
     }

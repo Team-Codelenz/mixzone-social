@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "@std/assert";
-import { looksLikeTransfer, parseRss } from "./rss.ts";
+import { journalistItems, looksLikeTransfer, parseRss } from "./rss.ts";
 import { sanitize, type TransferFact, usable } from "./extract.ts";
 import { emptyState, isFresh, prune, roundupDue, storiesToPost, upsertStory } from "./plan.ts";
 import { clubCode, roundupCaption, templateData, viennaStamp } from "./content.ts";
@@ -184,4 +184,14 @@ Deno.test("alte Stories aus dem Gedächtnis werden nicht mehr gepostet", () => {
   prune(state, now);
   assertEquals(storiesToPost(state, now).length, 0);
   assertEquals(state.stories["b|y"].feedPostedStage, "done");
+});
+
+Deno.test("Journalisten-Meldungen nur mit Namen im Titel, ohne Seitennamen", () => {
+  const base = { id: "1", source: "Fabrizio Romano", summary: "x", link: "l", published: "" };
+  const out = journalistItems([
+    { ...base, title: "Fabrizio Romano confirms Man Utd contact for Bassey - TEAMtalk" },
+    { ...base, id: "2", title: "Man Utd set for transfer windfall - Evening Standard" },
+  ], "Romano");
+  assertEquals(out.length, 1);
+  assertEquals(out[0].title, "Fabrizio Romano confirms Man Utd contact for Bassey");
 });
