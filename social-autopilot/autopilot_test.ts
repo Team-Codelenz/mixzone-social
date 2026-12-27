@@ -152,8 +152,8 @@ Deno.test("big agreed moves get one feed post in daytime, then wait for the gap"
   s.feedPostedStage = "done";
   state.posts.push({ at: noon.toISOString(), format: "feed", keys: [s.key], mediaId: "m" });
   upsertStory(state, fact({ stage: "confirmed", player_last_name: "Other", to_club: "Chelsea" }), item, noon);
-  assertEquals(breakingDue(state, new Date("2026-12-27T12:00:00Z")), null);
-  assertEquals(breakingDue(state, new Date("2026-12-27T12:31:00Z"))?.fact.player_last_name, "Other");
+  assertEquals(breakingDue(state, new Date("2026-12-27T11:30:00Z")), null);
+  assertEquals(breakingDue(state, new Date("2026-12-27T12:01:00Z"))?.fact.player_last_name, "Other");
   const cap = singleCaption(s);
   assert(cap.startsWith("Agreed: Tomás Varga is set to join FC Nordhafen."));
   assert(cap.includes("Follow @mixedzone_football"));

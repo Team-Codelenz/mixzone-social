@@ -62,10 +62,10 @@ export const LIMITS: Limits = {
   reelHour: 18,
   minReel: 2,
   maxReel: 4,
-  feedPerDay: 4,
-  feedGapMinutes: 90,
+  feedPerDay: 7,
+  feedGapMinutes: 60,
   feedHours: [8, 23],
-  breakingFee: 40,
+  breakingFee: 0,
 };
 
 export const STAGE_RANK: Record<Stage, number> = { rumour: 1, negotiation: 2, done: 3, confirmed: 4, collapsed: 5 };

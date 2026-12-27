@@ -81,7 +81,7 @@ async function check() {
   const version = env("META_GRAPH_VERSION") ?? "v24.0";
   if (token && igUser) {
     const url = new URL(`https://graph.facebook.com/${version}/${igUser}`);
-    url.searchParams.set("fields", "username,media_count");
+    url.searchParams.set("fields", "username,media_count,followers_count");
     url.searchParams.set("access_token", token);
     const res = await fetch(url);
     const body = await res.json();
