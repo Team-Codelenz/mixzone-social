@@ -132,7 +132,7 @@ export async function fetchFeeds(feeds: Feed[] = FEEDS, fetcher: typeof fetch = 
 }
 
 export const INSTAGRAM_JOURNALISTS: Record<string, string> = {
-  fabrizioromano: "Fabrizio Romano",
+  fabriziorom: "Fabrizio Romano",
   plettigoal: "Florian Plettenberg",
   gianlucadimarzio: "Gianluca Di Marzio",
   davidornstein: "David Ornstein",
