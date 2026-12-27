@@ -1,5 +1,6 @@
 import type { Stage, TransferFact } from "./extract.ts";
 import type { Story } from "./plan.ts";
+import type { Photo } from "./photo.ts";
 
 const STUFE: Record<Stage, string> = {
   rumour: "geruecht",
@@ -214,4 +215,13 @@ export function reelCaption(stories: Story[]): string {
     "",
     hashtags(stories),
   ].join("\n");
+}
+
+export function withCredits(caption: string, photos: (Photo | null)[]): string {
+  const lines = [...new Set(photos.filter((p): p is Photo => p !== null).map((p) => p.caption))];
+  if (!lines.length) return caption;
+  const rows = caption.split("\n");
+  const last = rows.length - 1;
+  if (rows[last].startsWith("#")) return [...rows.slice(0, last), ...lines, "", rows[last]].join("\n");
+  return [caption, "", ...lines].join("\n");
 }

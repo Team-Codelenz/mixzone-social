@@ -2,7 +2,8 @@ import { assert, assertEquals } from "@std/assert";
 import { instagramItems, journalistItems, looksLikeTransfer, parseRss } from "./rss.ts";
 import { sanitize, type TransferFact, usable } from "./extract.ts";
 import { emptyState, isFresh, prune, roundupDue, storiesToPost, upsertStory } from "./plan.ts";
-import { clubCode, roundupCaption, templateData, viennaStamp } from "./content.ts";
+import { clubCode, roundupCaption, templateData, viennaStamp, withCredits } from "./content.ts";
+import { acceptable, photoFinder, toPhoto } from "./photo.ts";
 
 const xml = `<rss><channel><item><title><![CDATA[Arsenal agree £50m deal for striker]]></title>
 <description><![CDATA[<p>Talks are advanced &amp; a medical is booked.</p>]]></description>
@@ -234,4 +235,57 @@ Deno.test("Berichte über ein Here we go werden auch ohne Romano im Titel erkann
   assertEquals(items.map((it) => it.id), ["g1", "g2"]);
   assertEquals(items[0].title, "Manchester City reach agreement to sign Girona teenager Junior Holmes Zamorano, here we go");
   assert(looksLikeTransfer(items[0]));
+});
+
+Deno.test("Fotos nur mit freier Lizenz, aktuell, groß genug und im Hochformat", () => {
+  const now = new Date("2026-12-27T12:00:00Z");
+  const ok = { thumb: "https://upload.wikimedia.org/x.jpg", width: 3333, height: 5000, artist: "Bryan Berlin", license: "CC BY-SA 4.0", shot: "2026-06-26 14:24:22" };
+  assert(acceptable(ok, now));
+  assert(acceptable({ ...ok, license: "CC0" }, now));
+  assert(acceptable({ ...ok, license: "Public domain" }, now));
+  assert(acceptable({ ...ok, license: "CC BY 2.0" }, now));
+  assert(!acceptable({ ...ok, license: "CC BY-NC-SA 4.0" }, now));
+  assert(!acceptable({ ...ok, license: "CC BY-ND 4.0" }, now));
+  assert(!acceptable({ ...ok, license: "Fair use" }, now));
+  assert(!acceptable({ ...ok, shot: "2021-03-28" }, now));
+  assert(!acceptable({ ...ok, shot: "" }, now));
+  assert(!acceptable({ ...ok, width: 800, height: 1100 }, now));
+  assert(!acceptable({ ...ok, width: 5000, height: 3333 }, now));
+  assert(!acceptable({ ...ok, artist: "" }, now));
+});
+
+Deno.test("Fotograf steht vor den Hashtags in der Beschreibung", () => {
+  const p = toPhoto({ thumb: "u", width: 1, height: 1, artist: "Bryan Berlin", license: "CC BY-SA 4.0", shot: "2026" });
+  assertEquals(p.credit, "Photo: Bryan Berlin / CC BY-SA 4.0");
+  const out = withCredits("Hook\n\nText\n\n#Transfers", [p, null, p]);
+  assertEquals(out, "Hook\n\nText\n\nPhoto: Bryan Berlin, CC BY-SA 4.0, via Wikimedia Commons, edited by Mixzone.\n\n#Transfers");
+  assertEquals(withCredits("Hook", [null]), "Hook");
+});
+
+Deno.test("Foto-Suche nimmt nur die passende Fußballer-Seite und bricht sonst still ab", async () => {
+  const calls: string[] = [];
+  const fake = ((input: string | URL | Request) => {
+    const u = String(input);
+    calls.push(u);
+    if (u.includes("en.wikipedia.org")) {
+      return Promise.resolve(new Response(JSON.stringify({ query: { pages: {
+        "1": { index: 1, title: "Erling Haaland", description: "Norwegian footballer (born 2000)", pageimage: "Haaland.jpg" },
+        "2": { index: 2, title: "Alf-Inge Haaland", description: "Norwegian footballer", pageimage: "Alf.jpg" },
+      } } })));
+    }
+    return Promise.resolve(new Response(JSON.stringify({ query: { pages: { "9": { imageinfo: [{ thumburl: "https://upload.wikimedia.org/t.jpg", width: 3333, height: 5000, extmetadata: {
+      Artist: { value: '<a href="//commons.wikimedia.org/wiki/User:B">Bryan Berlin</a>' },
+      LicenseShortName: { value: "CC BY-SA 4.0" },
+      DateTimeOriginal: { value: "2026-06-26 14:24:22" },
+    } }] } } } })));
+  }) as typeof fetch;
+  const find = photoFinder(fake, () => new Date("2026-12-27T12:00:00Z"));
+  const p = await find(fact({ player_first_name: "Erling", player_last_name: "Haaland" }));
+  assertEquals(p?.url, "https://upload.wikimedia.org/t.jpg");
+  assertEquals(p?.artist, "Bryan Berlin");
+  assert(calls[1].includes("Haaland.jpg"));
+  await find(fact({ player_first_name: "Erling", player_last_name: "Haaland" }));
+  assertEquals(calls.length, 2);
+  const broken = photoFinder((() => Promise.reject(new Error("offline"))) as typeof fetch);
+  assertEquals(await broken(fact()), null);
 });

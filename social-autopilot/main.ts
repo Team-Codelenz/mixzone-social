@@ -6,7 +6,8 @@ import { fetchArticle } from "./article.ts";
 import { musicFiles, pickMusic, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
 import { breakingDue, emptyState, isFresh, LIMITS, newItems, prune, reelDue, roundupDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
-import { coverData, followData, reelCaption, reelData, roundupCaption, singleCaption, templateData } from "./content.ts";
+import { coverData, followData, reelCaption, reelData, roundupCaption, singleCaption, templateData, withCredits } from "./content.ts";
+import { type Photo, photoFinder } from "./photo.ts";
 import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
 
 const env = (name: string) => {
@@ -164,6 +165,12 @@ async function run() {
   }
 
   const stamp = now.toISOString().replace(/[:.]/g, "-");
+  const findPhoto = photoFinder();
+  const plakat = async (s: Story): Promise<[Record<string, unknown>, Photo | null]> => {
+    const photo = await findPhoto(s.fact);
+    const data = templateData(s, now);
+    return [photo ? { ...data, foto: { url: photo.url, credit: photo.credit } } : data, photo];
+  };
   const browser = await Browser.launch(chrome);
   try {
     for (const s of stories) {
@@ -180,9 +187,10 @@ async function run() {
     }
     if (breaking) {
       try {
-        const img = await render(browser, "transfer-plakat-feed.html", "feed", templateData(breaking, now));
+        const [data, photo] = await plakat(breaking);
+        const img = await render(browser, "transfer-plakat-feed.html", "feed", data);
         const url = await d.host.upload(`${stamp}/feed-${slug(breaking)}.jpg`, img);
-        const mediaId = await d.ig.publish("feed", [url], singleCaption(breaking));
+        const mediaId = await d.ig.publish("feed", [url], withCredits(singleCaption(breaking), [photo]));
         breaking.feedPostedStage = breaking.fact.stage;
         state.posts.push({ at: new Date().toISOString(), format: "feed", keys: [breaking.key], mediaId });
         console.log("feed posted", breaking.key, mediaId);
@@ -195,13 +203,16 @@ async function run() {
         const urls: string[] = [];
         const cover = await render(browser, "titel-feed.html", "feed", coverData(roundup, now));
         urls.push(await d.host.upload(`${stamp}/roundup-0-cover.jpg`, cover));
+        const photos: (Photo | null)[] = [];
         for (const [i, s] of roundup.entries()) {
-          const img = await render(browser, "transfer-plakat-feed.html", "feed", templateData(s, now));
+          const [data, photo] = await plakat(s);
+          photos.push(photo);
+          const img = await render(browser, "transfer-plakat-feed.html", "feed", data);
           urls.push(await d.host.upload(`${stamp}/roundup-${i + 1}-${slug(s)}.jpg`, img));
         }
         const end = await render(browser, "folgen-feed.html", "feed", followData());
         urls.push(await d.host.upload(`${stamp}/roundup-9-follow.jpg`, end));
-        const mediaId = await d.ig.publish("carousel", urls, roundupCaption(roundup, now));
+        const mediaId = await d.ig.publish("carousel", urls, withCredits(roundupCaption(roundup, now), photos));
         for (const s of roundup) s.inRoundup = true;
         state.posts.push({ at: new Date().toISOString(), format: "carousel", keys: roundup.map((s) => s.key), mediaId });
         console.log("carousel posted", mediaId, roundup.length);
