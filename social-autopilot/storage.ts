@@ -6,7 +6,9 @@ export interface ImageHost {
 
 export function supabaseHost(url: string, serviceKey: string, fetcher: typeof fetch = fetch): ImageHost {
   const base = url.replace(/\/$/, "");
-  const headers = { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey };
+  const headers: Record<string, string> = serviceKey.startsWith("sb_")
+    ? { apikey: serviceKey }
+    : { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey };
   let ensured = false;
 
   async function ensureBucket() {
