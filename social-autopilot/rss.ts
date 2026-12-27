@@ -149,7 +149,7 @@ export async function fetchInstagramJournalists(
   for (const [username, name] of Object.entries(accounts)) {
     try {
       const url = new URL(`https://graph.facebook.com/${version}/${igUser}`);
-      url.searchParams.set("fields", `business_discovery.username(${username}){media.limit(8){id,caption,timestamp,permalink}}`);
+      url.searchParams.set("fields", `business_discovery.username(${username}){media.limit(20){id,caption,timestamp,permalink}}`);
       url.searchParams.set("access_token", token);
       const res = await fetcher(url);
       const body = await res.json();
@@ -158,7 +158,7 @@ export async function fetchInstagramJournalists(
         continue;
       }
       const media = body.business_discovery?.media?.data ?? [];
-      console.log("instagram", username, media.length, "newest", media[0]?.timestamp ?? "-");
+      console.log("instagram", username, media.length, "times", media.map((m: { timestamp?: string }) => (m.timestamp ?? "-").slice(5, 16)).join(" "));
       all.push(...instagramItems(media, name));
     } catch (error) {
       console.warn("instagram", username, String(error).slice(0, 160));
