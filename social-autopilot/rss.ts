@@ -171,10 +171,10 @@ export function instagramItems(media: { id: string; caption?: string; timestamp?
   return media
     .filter((m) => m.caption && m.permalink)
     .map((m) => {
-      const caption = m.caption!.replace(/\s+/g, " ").trim();
+      const caption = m.caption!.normalize("NFKC").replace(/\s+/g, " ").trim();
       const date = m.timestamp ? new Date(m.timestamp) : null;
       return {
-        id: `IG|${m.id}`,
+        id: `IG2|${m.id}`,
         source: name,
         title: caption.slice(0, 160),
         summary: caption.slice(0, 600),

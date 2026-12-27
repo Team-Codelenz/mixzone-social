@@ -215,5 +215,12 @@ Deno.test("angeheftete alte Instagram-Posts werden nie als neu behandelt", async
     { id: "p2", caption: "Pinned exclusive transfer agreed", timestamp: "2026-10-01T13:31:00+0000", permalink: "https://instagram.com/p/p2" },
     { id: "n1", caption: "Manchester City agreed signing of Holmes Junior", timestamp: "2026-12-27T20:40:00+0000", permalink: "https://instagram.com/p/n1" },
   ], "Fabrizio Romano");
-  assertEquals(items.filter((it) => isFresh(it, now)).map((it) => it.id), ["IG|n1"]);
+  assertEquals(items.filter((it) => isFresh(it, now)).map((it) => it.id), ["IG2|n1"]);
+});
+
+Deno.test("fett formatierte Instagram-Texte werden als normaler Text gelesen", async () => {
+  const { instagramItems } = await import("./rss.ts");
+  const [it] = instagramItems([{ id: "b1", caption: "🚨 𝐁𝐑𝐄𝐀𝐊𝐈𝐍𝐆: 𝐇𝐞𝐫𝐞 𝐰𝐞 𝐠𝐨, Holmes 𝐬𝐢𝐠𝐧𝐬 for City", timestamp: "2026-12-27T20:40:00+0000", permalink: "https://instagram.com/p/b1" }], "Fabrizio Romano");
+  assert(it.title.includes("BREAKING: Here we go"));
+  assert(looksLikeTransfer(it));
 });
