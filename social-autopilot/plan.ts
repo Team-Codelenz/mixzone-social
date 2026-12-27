@@ -107,6 +107,11 @@ export function newItems(state: State, items: NewsItem[]): NewsItem[] {
   return [...unique.values()];
 }
 
+function articleTime(item: { published: string }, now: Date): string {
+  const t = item.published ? new Date(item.published).getTime() : NaN;
+  return isNaN(t) || t > now.getTime() ? now.toISOString() : new Date(t).toISOString();
+}
+
 export function upsertStory(state: State, fact: TransferFact, item: NewsItem, now: Date): Story {
   const key = storyKey(fact);
   const prev = state.stories[key];
@@ -116,7 +121,7 @@ export function upsertStory(state: State, fact: TransferFact, item: NewsItem, no
     fact,
     source: item.source,
     link: item.link,
-    seenAt: now.toISOString(),
+    seenAt: articleTime(item, now),
     storyPostedStage: prev?.storyPostedStage ?? null,
     feedPostedStage: prev?.feedPostedStage ?? null,
     inRoundup: prev ? prev.inRoundup && prev.fact.stage === fact.stage : false,
