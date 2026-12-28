@@ -2,6 +2,7 @@ export interface Track {
   id: string;
   title: string;
   artist: string;
+  link?: string;
 }
 
 export const MOODS = ["cinematic hip hop", "epic electronic", "drum and bass", "stadium anthem", "hip hop instrumental", "energetic house", "cinematic sport", "afrobeats instrumental"];
@@ -59,7 +60,7 @@ export function parseTracks(body: unknown): Track[] {
   return data
     .map((d) => {
       const o = d as Record<string, unknown>;
-      return { id: str(o.id) || str(o.audio_id), title: str(o.title) || str(o.name) || str(o.display_name), artist: str(o.artist) || str(o.artist_name) || str(o.display_artist) };
+      return { id: str(o.id) || str(o.audio_id), title: str(o.title) || str(o.name) || str(o.display_name), artist: str(o.artist) || str(o.artist_name) || str(o.display_artist), link: str(o.on_platform_audio_preview_link) || undefined };
     })
     .filter((t) => t.id);
 }

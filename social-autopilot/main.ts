@@ -126,10 +126,14 @@ async function run() {
   prune(state, now);
   const probeToken = env("META_ACCESS_TOKEN");
   const probeUser = env("META_IG_USER_ID");
-  if (probeToken && probeUser && state.audioProbe !== `${viennaParts(now).day}e`) {
-    state.audioProbe = `${viennaParts(now).day}e`;
+  if (probeToken && probeUser && state.audioProbe !== `${viennaParts(now).day}f`) {
+    state.audioProbe = `${viennaParts(now).day}f`;
     try {
       const search = audioSearch({ accessToken: probeToken, igUserId: probeUser, graphVersion: env("META_GRAPH_VERSION") ?? "v24.0" });
+      for (const q of ["travis scott", "brazilian phonk", "montagem", "funk brasileiro", "reggaeton", "spanish rap", "uk rap", "tarkan", "ezhel", "lvbel c5", "turkish rap"]) {
+        const r = await search(q);
+        console.log("check genre:", q, r.status, r.tracks.slice(0, 10).map((t) => `${t.title} / ${t.artist} ${t.link ?? ""}`).join(" | ") || r.raw);
+      }
       for (const song of SONGS) {
         const r = await search(`${song.artist} ${song.title}`);
         const hit = matchSong(r.tracks, song);

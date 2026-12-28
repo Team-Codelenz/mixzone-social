@@ -394,7 +394,7 @@ Deno.test("Musik: Stimmung wechselt wöchentlich, schon genutzte Songs werden ü
   const tracks = parseTracks({ data: [{ id: "1", title: "A", artist: "X" }, { id: "2", title: "B", artist: "Y" }] });
   assertEquals(chooseTrack(tracks, ["1"])?.id, "2");
   assertEquals(chooseTrack(tracks, ["1", "2"]), null);
-  assertEquals(parseTracks({ audio: [{ audio_id: "7", title: "Energy", display_artist: "Q" }] }), [{ id: "7", title: "Energy", artist: "Q" }]);
+  assertEquals(parseTracks({ audio: [{ audio_id: "7", title: "Energy", display_artist: "Q" }] }), [{ id: "7", title: "Energy", artist: "Q", link: undefined }]);
   const asked: (string | null)[] = [];
   const now = new Date("2027-01-10T12:00:00Z");
   const { songOrder, matchSong } = await import("./audio.ts");
