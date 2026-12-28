@@ -16,7 +16,7 @@ export interface Story {
 
 export interface PostLog {
   at: string;
-  format: "story" | "carousel" | "reel" | "feed" | "recap" | "window";
+  format: "story" | "carousel" | "reel" | "feed" | "recap" | "window" | "weekly";
   keys: string[];
   mediaId: string;
 }
@@ -26,6 +26,7 @@ export interface State {
   stories: Record<string, Story>;
   posts: PostLog[];
   deals?: Record<string, Story>;
+  music?: string[];
 }
 
 export interface Limits {
@@ -248,6 +249,19 @@ export function windowDue(state: State, now: Date, windows: TransferWindow[] = W
     return deals.length >= 3 ? { window: w, deals } : null;
   }
   return null;
+}
+
+export function weeklyDue(state: State, now: Date, hour = 19, size = 5): Story[] {
+  const v = viennaParts(now);
+  const weekday = new Date(`${v.day}T12:00:00Z`).getUTCDay();
+  if (weekday !== 0 || v.hour < hour) return [];
+  if (state.posts.some((p) => p.format === "weekly" && now.getTime() - new Date(p.at).getTime() < 3 * 86400_000)) return [];
+  const from = now.getTime() - 7 * 86400_000;
+  const deals = Object.values(state.deals ?? {})
+    .filter((s) => new Date(s.seenAt).getTime() >= from)
+    .sort((a, b) => (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))
+    .slice(0, size);
+  return deals.length >= 3 ? deals : [];
 }
 
 export function prune(state: State, now: Date): void {

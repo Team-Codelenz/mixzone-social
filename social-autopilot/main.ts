@@ -5,9 +5,10 @@ import { fetchFeeds, fetchInstagramJournalists, looksLikeTransfer } from "./rss.
 import { fetchArticle } from "./article.ts";
 import { musicFiles, pickMusic, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
-import { breakingDue, emptyState, isFresh, LIMITS, newItems, prune, recapDue, reelDue, roundupDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
-import { coverData, followData, photoFirst, recapCaption, recapCoverData, reelCaption, reelData, roundupCaption, singleCaption, templateData, windowCaption, windowCoverData, withCredits } from "./content.ts";
+import { breakingDue, emptyState, isFresh, LIMITS, newItems, prune, recapDue, reelDue, roundupDue, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
+import { coverData, followData, photoFirst, recapCaption, recapCoverData, reelCaption, reelData, roundupCaption, singleCaption, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import { type Photo, photoFinder } from "./photo.ts";
+import { audioSearch, moodFor, pickTrack } from "./audio.ts";
 import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
 
 const env = (name: string) => {
@@ -91,6 +92,11 @@ async function check() {
     lim.searchParams.set("access_token", token);
     const lr = await fetch(lim);
     console.log("check publishing limit:", lr.status, (await lr.text()).slice(0, 300));
+    const search = audioSearch({ accessToken: token, igUserId: igUser, graphVersion: version });
+    for (const q of [moodFor(new Date()), null]) {
+      const r = await search(q);
+      console.log("check audio:", q ?? "trending", r.status, r.tracks.length, r.tracks.slice(0, 3).map((t) => `${t.title} / ${t.artist}`).join(" | ") || r.raw);
+    }
   } else console.log("check meta: missing");
   const sbUrl = env("SUPABASE_URL");
   const sbKey = env("SUPABASE_SERVICE_ROLE_KEY");
@@ -160,7 +166,8 @@ async function run() {
     : reelDue(state, now, force ? { ...LIMITS, reelHour: 0 } : LIMITS);
   const recap = recapDue(state, now, force ? { ...LIMITS, recapHour: 0 } : LIMITS);
   const windowRecap = windowDue(state, now);
-  if (stories.length === 0 && roundup.length === 0 && reel.length === 0 && recap.length === 0 && !windowRecap && !breaking) {
+  const weekly = weeklyDue(state, now, force ? 0 : 19);
+  if (stories.length === 0 && roundup.length === 0 && reel.length === 0 && recap.length === 0 && weekly.length === 0 && !windowRecap && !breaking) {
     await saveState(statePath, state);
     console.log("nothing to post");
     return;
@@ -267,6 +274,27 @@ async function run() {
         console.log("recap posted", mediaId, recap.length);
       } catch (error) {
         console.error("recap failed", String(error));
+      }
+    }
+    if (weekly.length) {
+      try {
+        const token = env("META_ACCESS_TOKEN");
+        const igUser = env("META_IG_USER_ID");
+        const track = d.live && token && igUser
+          ? await pickTrack(audioSearch({ accessToken: token, igUserId: igUser, graphVersion: env("META_GRAPH_VERSION") ?? "v24.0" }), now, state.music ?? [])
+          : { id: "dry", title: "dry", artist: "dry" };
+        if (!track) throw new Error("no music found, weekly reel waits");
+        const out = `${here}out/weekly-${stamp}.mp4`;
+        await Deno.mkdir(`${here}out`, { recursive: true });
+        const r = await renderReel(browser, templatesDir, weeklyReelData(weekly, now), out, null);
+        if (r.problems.length) throw new Error(`weekly problems: ${r.problems.join(", ")}`);
+        const url = await d.host.upload(`${stamp}/weekly.mp4`, r.video, "video/mp4");
+        const mediaId = await d.ig.publish("reel", [url], weeklyCaption(weekly), track.id);
+        state.music = [track.id, ...(state.music ?? [])].slice(0, 12);
+        state.posts.push({ at: new Date().toISOString(), format: "weekly", keys: weekly.map((s) => s.key), mediaId });
+        console.log("weekly posted", mediaId, weekly.length, `${r.seconds.toFixed(1)}s`, `music ${track.title} / ${track.artist}`);
+      } catch (error) {
+        console.error("weekly failed", String(error));
       }
     }
     if (reel.length) {

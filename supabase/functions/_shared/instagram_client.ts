@@ -1,7 +1,7 @@
 export type IgFormat = "feed" | "carousel" | "story" | "reel";
 
 export interface InstagramPublisher {
-  publish(format: IgFormat, imageUrls: string[], caption: string): Promise<string>;
+  publish(format: IgFormat, imageUrls: string[], caption: string, audioId?: string): Promise<string>;
 }
 
 export interface MetaConfig {
@@ -40,7 +40,7 @@ export function instagramPublisher(
   }
 
   return {
-    async publish(format, imageUrls, caption) {
+    async publish(format, imageUrls, caption, audioId) {
       if (imageUrls.length === 0) throw new Error("no image");
       let containerId: string;
       if (format === "carousel") {
@@ -51,7 +51,8 @@ export function instagramPublisher(
         for (const child of children) await ready(child);
         containerId = (await post(`${cfg.igUserId}/media`, { media_type: "CAROUSEL", children: children.join(","), caption })).id;
       } else if (format === "reel") {
-        containerId = (await post(`${cfg.igUserId}/media`, { media_type: "REELS", video_url: imageUrls[0], caption, share_to_feed: "true" })).id;
+        const audio: Record<string, string> = audioId ? { audio_configuration: JSON.stringify({ audio_id: audioId, audio_volume: 100, video_volume: 1 }) } : {};
+        containerId = (await post(`${cfg.igUserId}/media`, { media_type: "REELS", video_url: imageUrls[0], caption, share_to_feed: "true", ...audio })).id;
         await ready(containerId, 60, 5000);
       } else if (format === "story") {
         containerId = (await post(`${cfg.igUserId}/media`, { image_url: imageUrls[0], media_type: "STORIES" })).id;
@@ -67,8 +68,8 @@ export function instagramPublisher(
 export function mockInstagramPublisher(log: string[] = []): InstagramPublisher {
   let n = 0;
   return {
-    publish(format, imageUrls, caption) {
-      log.push(`publish ${JSON.stringify({ format, imageUrls, caption: caption.slice(0, 40) })}`);
+    publish(format, imageUrls, caption, audioId) {
+      log.push(`publish ${JSON.stringify({ format, imageUrls, caption: caption.slice(0, 40), audioId })}`);
       return Promise.resolve(`ig-${++n}`);
     },
   };

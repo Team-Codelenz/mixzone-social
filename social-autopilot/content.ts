@@ -343,3 +343,31 @@ export function windowCoverData(name: string, stories: Story[], now: Date): Reco
     moves: stories.map((s, i) => ({ name: `${i + 1}. ${fullName(s.fact)}`, nach: `${s.fact.to_club} · €${s.fact.fee_millions}m`, stufe: STUFE[s.fact.stage] })),
   };
 }
+
+export function weeklyReelData(stories: Story[], now: Date): Record<string, unknown> {
+  const base = reelData([...stories].reverse(), now);
+  const n = stories.length;
+  return {
+    ...base,
+    mode: "countdown",
+    hook1: `Top ${n}`,
+    hook2: "deals",
+    sub: "of the week. <em>Guess #1</em> before it drops.",
+    moves: (base.moves as Record<string, unknown>[]).map((m, i) => ({ ...m, rang: n - i })),
+  };
+}
+
+export function weeklyCaption(stories: Story[]): string {
+  return [
+    `Top ${stories.length} deals of the week, by reported fee. Did you guess #1?`,
+    searchLine(stories),
+    "",
+    ...stories.map((s, i) => `${i + 1}. ${fullName(s.fact)}: ${s.fact.from_club} to ${s.fact.to_club}, €${s.fact.fee_millions}m. Source: ${s.source}.`),
+    "",
+    "Which one is the best business?",
+    "Send this to a mate who follows the window.",
+    FOLLOW,
+    "",
+    hashtags(stories),
+  ].join("\n");
+}

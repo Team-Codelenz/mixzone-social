@@ -1,7 +1,7 @@
 (function () {
   const D = window.MIXZONE_DATA || DATA;
   const HOOK = 2.4;
-  const MOVE = 4.4;
+  const MOVE = D.mode === "countdown" ? 3.4 : 4.4;
   const OUTRO = 2.8;
   const WIPE = 0.36;
   const STAGES = {
@@ -12,7 +12,7 @@
     geplatzt: { n: 0, c: "gep", t: "Called off" }
   };
   const ARROW = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
-  const moves = (D.moves || []).slice(0, 4);
+  const moves = (D.moves || []).slice(0, D.mode === "countdown" ? 5 : 4);
   const total = HOOK + moves.length * MOVE + OUTRO;
   const root = document.getElementById("reel");
 
@@ -53,10 +53,10 @@
   let html = "";
   html += '<section class="scene ink" data-s="hook">' +
     '<p class="abs hk-kicker">' + esc(D.datum || "Today") + '</p>' +
-    '<p class="abs hk-word hk-w1">Transfer</p>' +
-    '<p class="abs hk-word hk-w2">update</p>' +
+    '<p class="abs hk-word hk-w1">' + esc(D.hook1 || "Transfer") + '</p>' +
+    '<p class="abs hk-word hk-w2">' + esc(D.hook2 || "update") + '</p>' +
     '<div class="abs hk-line"></div>' +
-    '<p class="abs hk-sub">' + (moves.length === 1 ? "The <em>one move</em> you need to know." : "<em>" + moves.length + " moves</em> you need to know.") + "</p>" +
+    '<p class="abs hk-sub">' + (D.sub ? D.sub : moves.length === 1 ? "The <em>one move</em> you need to know." : "<em>" + moves.length + " moves</em> you need to know.") + "</p>" +
     '<div class="abs hk-mark"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div>' +
     "</section>";
 
@@ -72,7 +72,7 @@
     html += '<section class="scene paper" data-s="move">' +
       '<div class="abs mv-top"><div class="sbar ' + st.c + '">' + bar + "</div></div>" +
       '<p class="abs mv-stage ' + st.c + '">' + st.t + "</p>" +
-      '<p class="abs mv-count">' + (i + 1) + " / " + moves.length + "</p>" +
+      '<p class="abs mv-count">' + (m.rang ? "#" + m.rang : (i + 1) + " / " + moves.length) + "</p>" +
       '<div class="abs mv-plate" style="background:' + plate + ";color:" + txt(plate) + '"><div class="pin">' +
       '<p class="mv-fn">' + esc(m.spieler.vorname) + "</p>" +
       '<p class="mv-ln">' + esc(m.spieler.nachname) + "</p>" +

@@ -369,3 +369,37 @@ Deno.test("Fenster-Rückblick: die 5 teuersten fixen Deals am Tag nach Fensteren
   assert(cap.startsWith("Biggest deals of the January window: the top 5 transfers by reported fee."));
   assert(cap.includes("\n1. Tomás P1: Sporting Almada to Club 1, €120m."));
 });
+
+Deno.test("Wochen-Countdown: Sonntag ab 19 Uhr, Top 5 der Woche nach Ablöse, einmal", async () => {
+  const { weeklyDue, prune } = await import("./plan.ts");
+  const { weeklyCaption, weeklyReelData } = await import("./content.ts");
+  const state = emptyState();
+  [40, 90, 15, 60, 25, 70].forEach((fee, i) => upsertStory(state, fact({ stage: "done", player_last_name: `W${i}`, to_club: `Club ${i}`, fee_millions: fee, fee_currency: "EUR" }), item, new Date(`2027-01-0${4 + i}T10:00:00Z`)));
+  prune(state, new Date("2027-01-10T10:00:00Z"));
+  assertEquals(weeklyDue(state, new Date("2027-01-09T19:00:00Z")).length, 0);
+  assertEquals(weeklyDue(state, new Date("2027-01-10T16:00:00Z")).length, 0);
+  const due = weeklyDue(state, new Date("2027-01-10T18:30:00Z"));
+  assertEquals(due.map((s) => s.fact.fee_millions), [90, 70, 60, 40, 25]);
+  const data = weeklyReelData(due, new Date("2027-01-10T18:30:00Z"));
+  const moves = data.moves as { rang: number }[];
+  assertEquals(moves.map((m) => m.rang), [5, 4, 3, 2, 1]);
+  assert(weeklyCaption(due).startsWith("Top 5 deals of the week, by reported fee. Did you guess #1?"));
+  state.posts.push({ at: "2027-01-10T18:31:00Z", format: "weekly", keys: [], mediaId: "m" });
+  assertEquals(weeklyDue(state, new Date("2027-01-10T20:00:00Z")).length, 0);
+});
+
+Deno.test("Musik: Stimmung wechselt wöchentlich, schon genutzte Songs werden übersprungen", async () => {
+  const { moodFor, chooseTrack, parseTracks, pickTrack, MOODS } = await import("./audio.ts");
+  assert(moodFor(new Date("2027-01-03T12:00:00Z")) !== moodFor(new Date("2027-01-10T12:00:00Z")));
+  const tracks = parseTracks({ data: [{ id: "1", title: "A", artist: "X" }, { id: "2", title: "B", artist: "Y" }] });
+  assertEquals(chooseTrack(tracks, ["1"])?.id, "2");
+  assertEquals(chooseTrack(tracks, ["1", "2"]), null);
+  const asked: (string | null)[] = [];
+  const t = await pickTrack((q) => {
+    asked.push(q);
+    return Promise.resolve({ status: 200, tracks: asked.length === 1 ? tracks : [{ id: "9", title: "C", artist: "Z" }], raw: "" });
+  }, new Date("2027-01-10T12:00:00Z"), ["1", "2"]);
+  assertEquals(t?.id, "9");
+  assert(asked.every((q) => q !== null && MOODS.includes(q)));
+  assertEquals(await pickTrack(() => Promise.resolve({ status: 400, tracks: [], raw: "err" }), new Date(), []), null);
+});
