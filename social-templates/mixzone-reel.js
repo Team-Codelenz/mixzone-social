@@ -94,7 +94,7 @@
     '<div class="abs ot-icon"><img src="mixzone-icon.svg" alt=""></div>' +
     '<p class="abs ot-big">Every move.<br>Plainly.</p>' +
     '<p class="abs ot-sub">Follow for the whole window</p>' +
-    '<p class="abs ot-handle">@mixedzone_football</p>' +
+    '<p class="abs ot-handle">@mixzone_transfer</p>' +
     '<div class="wipe"></div>' +
     "</section>";
   root.innerHTML = html;

@@ -191,7 +191,7 @@ export function photoFirst<T>(items: T[], has: (t: T) => boolean): T[] {
   return i <= 0 ? items : [items[i], ...items.slice(0, i), ...items.slice(i + 1)];
 }
 
-const FOLLOW = "Follow @mixedzone_football for every move this window.";
+const FOLLOW = "Follow @mixzone_transfer for every move this window.";
 
 export function singleCaption(s: Story): string {
   const f = s.fact;
@@ -250,7 +250,7 @@ export function followData(): Record<string, unknown> {
     zeile1: "Every move.",
     zeile2: "Plainly.",
     text: "Rumours, talks and done deals. Laid out the same way, every day.",
-    handle: "@mixedzone_football",
+    handle: "@mixzone_transfer",
     aufruf: "Follow so you never miss a move.",
   };
 }

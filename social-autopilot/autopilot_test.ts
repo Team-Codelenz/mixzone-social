@@ -98,7 +98,7 @@ Deno.test("template data and caption follow the house rules", () => {
   assert(caption.startsWith("Rumours of the day: Tomás Varga to FC Nordhafen: talks underway with Sporting Almada."));
   assert(caption.includes("\nFC Nordhafen transfer news · Sporting Almada transfer news\n"));
   assert(caption.endsWith("#Nordhafen #SportingAlmada #PremierLeague #TransferNews #TransferWindow"));
-  assert(caption.includes("Follow @mixedzone_football"));
+  assert(caption.includes("Follow @mixzone_transfer"));
   assertEquals(viennaStamp(new Date("2026-07-01T10:00:00Z")), "2026-07-01T12:00");
 });
 
@@ -163,7 +163,7 @@ Deno.test("big agreed moves get one feed post in daytime, then wait for the gap"
   assertEquals(breakingDue(state, new Date("2026-12-27T13:01:00Z"))?.fact.player_last_name, "Other");
   const cap = singleCaption(s);
   assert(cap.startsWith("Agreed: Tomás Varga to FC Nordhafen from Sporting Almada.\nFC Nordhafen transfer news · Sporting Almada transfer news\n"));
-  assert(cap.includes("Follow @mixedzone_football"));
+  assert(cap.includes("Follow @mixzone_transfer"));
   assert(!/here we go/i.test(cap));
   assertEquals(hashtags([s]), "#Nordhafen #SportingAlmada #PremierLeague #TransferNews #TransferWindow");
 });
