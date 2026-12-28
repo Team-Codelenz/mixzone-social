@@ -5,7 +5,7 @@ import { fetchFeeds, fetchInstagramJournalists, looksLikeTransfer } from "./rss.
 import { fetchArticle } from "./article.ts";
 import { musicFiles, pickMusic, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
-import { breakingDue, emptyState, isFresh, LIMITS, newItems, prune, recapDue, reelDue, roundupDue, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
+import { breakingDue, emptyState, isFresh, LIMITS, newItems, prune, recapDue, reelDue, roundupDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
 import { coverData, followData, photoFirst, recapCaption, recapCoverData, reelCaption, reelData, roundupCaption, singleCaption, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import { type Photo, photoFinder } from "./photo.ts";
 import { audioSearch, moodFor, pickTrack } from "./audio.ts";
@@ -124,6 +124,20 @@ async function run() {
   await Deno.mkdir(statePath.slice(0, statePath.lastIndexOf("/")), { recursive: true });
   const state = await loadState(statePath);
   prune(state, now);
+  const probeToken = env("META_ACCESS_TOKEN");
+  const probeUser = env("META_IG_USER_ID");
+  if (probeToken && probeUser && state.audioProbe !== viennaParts(now).day) {
+    state.audioProbe = viennaParts(now).day;
+    try {
+      const search = audioSearch({ accessToken: probeToken, igUserId: probeUser, graphVersion: env("META_GRAPH_VERSION") ?? "v24.0" });
+      for (const q of [moodFor(now), null]) {
+        const r = await search(q);
+        console.log("check audio:", q ?? "trending", r.status, r.tracks.length, r.tracks.slice(0, 3).map((t) => `${t.title} / ${t.artist}`).join(" | ") || r.raw);
+      }
+    } catch (error) {
+      console.log("check audio failed:", String(error).slice(0, 300));
+    }
+  }
 
   const igToken = env("META_ACCESS_TOKEN");
   const igUser = env("META_IG_USER_ID");

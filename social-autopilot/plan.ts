@@ -27,6 +27,7 @@ export interface State {
   posts: PostLog[];
   deals?: Record<string, Story>;
   music?: string[];
+  audioProbe?: string;
 }
 
 export interface Limits {
