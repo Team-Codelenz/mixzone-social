@@ -126,13 +126,25 @@ async function run() {
   prune(state, now);
   const probeToken = env("META_ACCESS_TOKEN");
   const probeUser = env("META_IG_USER_ID");
-  if (probeToken && probeUser && state.audioProbe !== `${viennaParts(now).day}f`) {
-    state.audioProbe = `${viennaParts(now).day}f`;
+  if (probeToken && probeUser && state.audioProbe !== `${viennaParts(now).day}g`) {
+    state.audioProbe = `${viennaParts(now).day}g`;
     try {
       const search = audioSearch({ accessToken: probeToken, igUserId: probeUser, graphVersion: env("META_GRAPH_VERSION") ?? "v24.0" });
-      for (const q of ["travis scott", "brazilian phonk", "montagem", "funk brasileiro", "reggaeton", "spanish rap", "uk rap", "tarkan", "ezhel", "lvbel c5", "turkish rap"]) {
+      for (const q of ["FE!N", "SICKO MODE", "Goosebumps", "Simarik", "Kuzu Kuzu", "Geceler", "Calm Down", "Sweater Weather", "505", "Blinding Lights", "Seven Nation Army", "Titi Me Pregunto", "Montagem Coral", "Gasolina"]) {
         const r = await search(q);
-        console.log("check genre:", q, r.status, r.tracks.slice(0, 10).map((t) => `${t.title} / ${t.artist} ${t.link ?? ""}`).join(" | ") || r.raw);
+        console.log("check title:", q, r.status, r.tracks.slice(0, 5).map((t) => `${t.title} / ${t.artist}`).join(" | ") || r.raw);
+      }
+      for (const type of ["music", "original_sound"]) {
+        const url = new URL(`https://graph.facebook.com/${env("META_GRAPH_VERSION") ?? "v24.0"}/ig_audio`);
+        url.searchParams.set("audio_type", type);
+        url.searchParams.set("user_id", probeUser);
+        url.searchParams.set("access_token", probeToken);
+        const res = await fetch(url);
+        const text = await res.text();
+        const body = JSON.parse(text);
+        const list = (body.audio ?? body.data ?? []) as Record<string, unknown>[];
+        console.log("check trending:", type, res.status, list.length, "keys", Object.keys(body).join(","), "paging", JSON.stringify(body.paging ?? null).slice(0, 200));
+        console.log("check trending list:", type, list.map((t) => `${t.title} / ${t.display_artist ?? t.ig_username}`).join(" | ").slice(0, 3000));
       }
       for (const song of SONGS) {
         const r = await search(`${song.artist} ${song.title}`);
