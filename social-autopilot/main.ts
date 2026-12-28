@@ -8,7 +8,7 @@ import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extrac
 import { breakingDue, emptyState, isFresh, LIMITS, newItems, prune, recapDue, reelDue, roundupDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
 import { coverData, followData, photoFirst, recapCaption, recapCoverData, reelCaption, reelData, roundupCaption, singleCaption, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import { type Photo, photoFinder } from "./photo.ts";
-import { artistRegion, audioSearch, pickTrack, regionOf, trending } from "./audio.ts";
+import { artistRegion, audioSearch, trending } from "./audio.ts";
 import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
 
 const env = (name: string) => {
@@ -122,21 +122,6 @@ async function run() {
   await Deno.mkdir(statePath.slice(0, statePath.lastIndexOf("/")), { recursive: true });
   const state = await loadState(statePath);
   prune(state, now);
-  const probeToken = env("META_ACCESS_TOKEN");
-  const probeUser = env("META_IG_USER_ID");
-  if (probeToken && probeUser && state.audioProbe !== `${viennaParts(now).day}h`) {
-    state.audioProbe = `${viennaParts(now).day}h`;
-    try {
-      const search = audioSearch({ accessToken: probeToken, igUserId: probeUser, graphVersion: env("META_GRAPH_VERSION") ?? "v24.0" });
-      const tracks = await trending(search, 20);
-      const hits = tracks.filter((t) => artistRegion(t));
-      console.log("check trending:", tracks.length, "songs, matching our artists:", hits.length);
-      console.log("check trending hits:", hits.map((t) => `${artistRegion(t)} ${t.title} / ${t.artist}`).join(" | ").slice(0, 4000));
-      console.log("check trending all:", tracks.map((t) => `${t.title} / ${t.artist}`).join(" | ").slice(0, 6000));
-    } catch (error) {
-      console.log("check audio failed:", String(error).slice(0, 300));
-    }
-  }
 
   const igToken = env("META_ACCESS_TOKEN");
   const igUser = env("META_IG_USER_ID");
@@ -179,7 +164,7 @@ async function run() {
     : reelDue(state, now, force ? { ...LIMITS, reelHour: 0 } : LIMITS);
   const recap = recapDue(state, now, force ? { ...LIMITS, recapHour: 0 } : LIMITS);
   const windowRecap = windowDue(state, now);
-  const weekly = weeklyDue(state, now, force ? 0 : 19);
+  const weekly = weeklyDue(state, now, force ? 0 : 9);
   if (stories.length === 0 && roundup.length === 0 && reel.length === 0 && recap.length === 0 && weekly.length === 0 && !windowRecap && !breaking) {
     await saveState(statePath, state);
     console.log("nothing to post");
@@ -291,21 +276,17 @@ async function run() {
     }
     if (weekly.length) {
       try {
-        const token = env("META_ACCESS_TOKEN");
-        const igUser = env("META_IG_USER_ID");
-        const track = d.live && token && igUser
-          ? await pickTrack(audioSearch({ accessToken: token, igUserId: igUser, graphVersion: env("META_GRAPH_VERSION") ?? "v24.0" }), regionOf(weekly[0].fact.nationality), state.music ?? [])
-          : { id: "dry", title: "dry", artist: "dry" };
-        if (!track) throw new Error("no music found, weekly reel waits");
         const out = `${here}out/weekly-${stamp}.mp4`;
         await Deno.mkdir(`${here}out`, { recursive: true });
         const r = await renderReel(browser, templatesDir, weeklyReelData(weekly, now), out, null);
         if (r.problems.length) throw new Error(`weekly problems: ${r.problems.join(", ")}`);
-        const url = await d.host.upload(`${stamp}/weekly.mp4`, r.video, "video/mp4");
-        const mediaId = await d.ig.publish("reel", [url], weeklyCaption(weekly), track.id);
-        state.music = [track.id, ...(state.music ?? [])].slice(0, 12);
-        state.posts.push({ at: new Date().toISOString(), format: "weekly", keys: weekly.map((s) => s.key), mediaId });
-        console.log("weekly posted", mediaId, weekly.length, `${r.seconds.toFixed(1)}s`, `music ${track.title} / ${track.artist}`);
+        const day = viennaParts(now).day;
+        const url = await d.host.upload(`reels/${day}-top-deals.mp4`, r.video, "video/mp4");
+        await d.host.upload("reels/latest.mp4", r.video, "video/mp4");
+        const caption = weeklyCaption(weekly);
+        const issue = await reelIssue(day, url, caption);
+        state.posts.push({ at: new Date().toISOString(), format: "weekly", keys: weekly.map((s) => s.key), mediaId: issue ?? url });
+        console.log("weekly ready", url, issue ?? "no issue", `${r.seconds.toFixed(1)}s`);
       } catch (error) {
         console.error("weekly failed", String(error));
       }
@@ -331,6 +312,35 @@ async function run() {
   }
   if (!d.live) console.log("dry run done, images in", `${here}out`);
   await saveState(statePath, state);
+}
+
+async function reelIssue(day: string, url: string, caption: string): Promise<string | null> {
+  const token = env("GITHUB_TOKEN");
+  const repo = env("GITHUB_REPOSITORY");
+  if (!token || !repo) return null;
+  const body = [
+    "Das Countdown-Reel der Woche ist fertig, noch ohne Musik.",
+    "",
+    `Video: ${url}`,
+    "",
+    "1. Video aufs Handy laden und in Instagram als Reel hochladen.",
+    "2. Bei Musik einen passenden Song auswählen.",
+    "3. Diese Beschreibung einfügen und posten:",
+    "",
+    "```",
+    caption,
+    "```",
+  ].join("\n");
+  const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+    body: JSON.stringify({ title: `Reel für Samstag ${day}: Top deals of the week`, body }),
+  });
+  if (!res.ok) {
+    console.error("reel issue failed", res.status, (await res.text()).slice(0, 200));
+    return null;
+  }
+  return ((await res.json()) as { html_url: string }).html_url;
 }
 
 function slug(s: Story): string {

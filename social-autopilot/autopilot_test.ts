@@ -370,22 +370,22 @@ Deno.test("Fenster-Rückblick: die 5 teuersten fixen Deals am Tag nach Fensteren
   assert(cap.includes("\n1. Tomás P1: Sporting Almada to Club 1, €120m."));
 });
 
-Deno.test("Wochen-Countdown: Sonntag ab 19 Uhr, Top 5 der Woche nach Ablöse, einmal", async () => {
+Deno.test("Wochen-Countdown: Samstag ab 9 Uhr, Top 5 der Woche nach Ablöse, einmal", async () => {
   const { weeklyDue, prune } = await import("./plan.ts");
   const { weeklyCaption, weeklyReelData } = await import("./content.ts");
   const state = emptyState();
   [40, 90, 15, 60, 25, 70].forEach((fee, i) => upsertStory(state, fact({ stage: "done", player_last_name: `W${i}`, to_club: `Club ${i}`, fee_millions: fee, fee_currency: "EUR" }), item, new Date(`2027-01-0${4 + i}T10:00:00Z`)));
   prune(state, new Date("2027-01-10T10:00:00Z"));
-  assertEquals(weeklyDue(state, new Date("2027-01-09T19:00:00Z")).length, 0);
-  assertEquals(weeklyDue(state, new Date("2027-01-10T16:00:00Z")).length, 0);
-  const due = weeklyDue(state, new Date("2027-01-10T18:30:00Z"));
+  assertEquals(weeklyDue(state, new Date("2027-01-10T09:00:00Z")).length, 0);
+  assertEquals(weeklyDue(state, new Date("2027-01-09T07:00:00Z")).length, 0);
+  const due = weeklyDue(state, new Date("2027-01-09T08:30:00Z"));
   assertEquals(due.map((s) => s.fact.fee_millions), [90, 70, 60, 40, 25]);
-  const data = weeklyReelData(due, new Date("2027-01-10T18:30:00Z"));
+  const data = weeklyReelData(due, new Date("2027-01-09T08:30:00Z"));
   const moves = data.moves as { rang: number }[];
   assertEquals(moves.map((m) => m.rang), [5, 4, 3, 2, 1]);
   assert(weeklyCaption(due).startsWith("Top 5 deals of the week, by reported fee. Did you guess #1?"));
-  state.posts.push({ at: "2027-01-10T18:31:00Z", format: "weekly", keys: [], mediaId: "m" });
-  assertEquals(weeklyDue(state, new Date("2027-01-10T20:00:00Z")).length, 0);
+  state.posts.push({ at: "2027-01-09T08:31:00Z", format: "weekly", keys: [], mediaId: "m" });
+  assertEquals(weeklyDue(state, new Date("2027-01-09T20:00:00Z")).length, 0);
 });
 
 Deno.test("Musik: echte Trend-Songs passend zur Nationalität von Platz 1, sonst Bibliothek", async () => {

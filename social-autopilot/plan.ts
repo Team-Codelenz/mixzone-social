@@ -252,10 +252,10 @@ export function windowDue(state: State, now: Date, windows: TransferWindow[] = W
   return null;
 }
 
-export function weeklyDue(state: State, now: Date, hour = 19, size = 5): Story[] {
+export function weeklyDue(state: State, now: Date, hour = 9, size = 5): Story[] {
   const v = viennaParts(now);
   const weekday = new Date(`${v.day}T12:00:00Z`).getUTCDay();
-  if (weekday !== 0 || v.hour < hour) return [];
+  if (weekday !== 6 || v.hour < hour) return [];
   if (state.posts.some((p) => p.format === "weekly" && now.getTime() - new Date(p.at).getTime() < 3 * 86400_000)) return [];
   const from = now.getTime() - 7 * 86400_000;
   const deals = Object.values(state.deals ?? {})
