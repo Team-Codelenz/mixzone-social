@@ -345,3 +345,27 @@ Deno.test("nie mehr als 5 Hashtags, wie Instagram es erlaubt", async () => {
   assertEquals(hashtags(many).split(" ").length, 5);
   assertEquals((roundupCaption(many, now).match(/#\w+/g) ?? []).length, 5);
 });
+
+Deno.test("Fenster-Rückblick: die 5 teuersten fixen Deals am Tag nach Fensterende, einmal", async () => {
+  const { windowDue, prune } = await import("./plan.ts");
+  const { windowCaption } = await import("./content.ts");
+  const w = [{ name: "January window", start: "2027-01-01", end: "2027-02-02" }];
+  const state = emptyState();
+  const fees = [30, 120, 0, 75, 50, 90, 10];
+  fees.forEach((fee, i) => upsertStory(state, fact({ stage: i === 2 ? "done" : "confirmed", player_last_name: `P${i}`, to_club: `Club ${i}`, fee_millions: fee || null, fee_currency: "EUR" }), item, new Date(`2027-01-${String(5 + i).padStart(2, "0")}T10:00:00Z`)));
+  upsertStory(state, fact({ stage: "rumour", player_last_name: "Gerücht", to_club: "X", fee_millions: 300 }), item, new Date("2027-01-20T10:00:00Z"));
+  upsertStory(state, fact({ stage: "done", player_last_name: "Leihe", to_club: "Y", fee_millions: 200, is_loan: true }), item, new Date("2027-01-20T10:00:00Z"));
+  upsertStory(state, fact({ stage: "done", player_last_name: "Vorher", to_club: "Z", fee_millions: 500 }), item, new Date("2026-12-20T10:00:00Z"));
+  prune(state, new Date("2027-01-21T10:00:00Z"));
+  for (const k of Object.keys(state.stories)) delete state.stories[k];
+  prune(state, new Date("2027-02-03T10:00:00Z"));
+  assertEquals(windowDue(state, new Date("2027-02-02T20:00:00Z"), w), null);
+  assertEquals(windowDue(state, new Date("2027-02-03T09:00:00Z"), w), null);
+  const due = windowDue(state, new Date("2027-02-03T11:30:00Z"), w);
+  assertEquals(due?.deals.map((s) => s.fact.fee_millions), [120, 90, 75, 50, 30]);
+  state.posts.push({ at: "2027-02-03T11:31:00Z", format: "window", keys: [], mediaId: "m" });
+  assertEquals(windowDue(state, new Date("2027-02-03T15:00:00Z"), w), null);
+  const cap = windowCaption("January window", due!.deals);
+  assert(cap.startsWith("Biggest deals of the January window: the top 5 transfers by reported fee."));
+  assert(cap.includes("\n1. Tomás P1: Sporting Almada to Club 1, €120m."));
+});

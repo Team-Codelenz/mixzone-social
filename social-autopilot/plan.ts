@@ -16,7 +16,7 @@ export interface Story {
 
 export interface PostLog {
   at: string;
-  format: "story" | "carousel" | "reel" | "feed" | "recap";
+  format: "story" | "carousel" | "reel" | "feed" | "recap" | "window";
   keys: string[];
   mediaId: string;
 }
@@ -25,6 +25,7 @@ export interface State {
   seen: Record<string, string>;
   stories: Record<string, Story>;
   posts: PostLog[];
+  deals?: Record<string, Story>;
 }
 
 export interface Limits {
@@ -79,7 +80,7 @@ export const STAGE_RANK: Record<Stage, number> = { rumour: 1, negotiation: 2, do
 const HOOK_RANK: Record<Stage, number> = { collapsed: 0, rumour: 1, negotiation: 2, done: 3, confirmed: 4 };
 
 export function emptyState(): State {
-  return { seen: {}, stories: {}, posts: [] };
+  return { seen: {}, stories: {}, posts: [], deals: {} };
 }
 
 export function norm(s: string): string {
@@ -208,7 +209,51 @@ export function reelDue(state: State, now: Date, limits: Limits = LIMITS): Story
   return pool.length >= limits.minReel ? pool : [];
 }
 
+export interface TransferWindow {
+  name: string;
+  start: string;
+  end: string;
+}
+
+export const WINDOWS: TransferWindow[] = [
+  { name: "January window", start: "2027-01-01", end: "2027-02-02" },
+  { name: "Summer window", start: "2027-06-14", end: "2027-09-01" },
+];
+
+export function collectDeals(state: State): void {
+  state.deals ??= {};
+  for (const s of Object.values(state.stories)) {
+    const f = s.fact;
+    if ((f.stage === "done" || f.stage === "confirmed") && !f.is_loan && (f.fee_millions ?? 0) > 0) {
+      state.deals[s.key] = { ...s, fact: { ...f } };
+    }
+  }
+}
+
+export function windowDue(state: State, now: Date, windows: TransferWindow[] = WINDOWS, hour = 12, size = 5): { window: TransferWindow; deals: Story[] } | null {
+  const v = viennaParts(now);
+  for (const w of windows) {
+    const after = viennaParts(new Date(new Date(`${w.end}T12:00:00Z`).getTime() + 86400_000)).day;
+    if (v.day !== after || v.hour < hour) continue;
+    if (state.posts.some((p) => p.format === "window" && viennaParts(new Date(p.at)).day === v.day)) return null;
+    const from = new Date(`${w.start}T00:00:00Z`).getTime() - 3600_000;
+    const to = new Date(`${after}T00:00:00Z`).getTime() + 86400_000;
+    const deals = Object.values(state.deals ?? {})
+      .filter((s) => {
+        const t = new Date(s.seenAt).getTime();
+        return t >= from && t < to;
+      })
+      .sort((a, b) => (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))
+      .slice(0, size);
+    return deals.length >= 3 ? { window: w, deals } : null;
+  }
+  return null;
+}
+
 export function prune(state: State, now: Date): void {
+  collectDeals(state);
+  const dealCutoff = now.getTime() - 200 * 86400_000;
+  for (const [k, d] of Object.entries(state.deals ?? {})) if (new Date(d.seenAt).getTime() < dealCutoff) delete state.deals![k];
   const seenCutoff = now.getTime() - 14 * 86400_000;
   for (const [id, at] of Object.entries(state.seen)) if (new Date(at).getTime() < seenCutoff) delete state.seen[id];
   const storyCutoff = now.getTime() - 21 * 86400_000;

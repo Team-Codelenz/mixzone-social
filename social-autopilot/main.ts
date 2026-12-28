@@ -5,8 +5,8 @@ import { fetchFeeds, fetchInstagramJournalists, looksLikeTransfer } from "./rss.
 import { fetchArticle } from "./article.ts";
 import { musicFiles, pickMusic, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
-import { breakingDue, emptyState, isFresh, LIMITS, newItems, prune, recapDue, reelDue, roundupDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
-import { coverData, followData, photoFirst, recapCaption, recapCoverData, reelCaption, reelData, roundupCaption, singleCaption, templateData, withCredits } from "./content.ts";
+import { breakingDue, emptyState, isFresh, LIMITS, newItems, prune, recapDue, reelDue, roundupDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
+import { coverData, followData, photoFirst, recapCaption, recapCoverData, reelCaption, reelData, roundupCaption, singleCaption, templateData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import { type Photo, photoFinder } from "./photo.ts";
 import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
 
@@ -159,7 +159,8 @@ async function run() {
     ? []
     : reelDue(state, now, force ? { ...LIMITS, reelHour: 0 } : LIMITS);
   const recap = recapDue(state, now, force ? { ...LIMITS, recapHour: 0 } : LIMITS);
-  if (stories.length === 0 && roundup.length === 0 && reel.length === 0 && recap.length === 0 && !breaking) {
+  const windowRecap = windowDue(state, now);
+  if (stories.length === 0 && roundup.length === 0 && reel.length === 0 && recap.length === 0 && !windowRecap && !breaking) {
     await saveState(statePath, state);
     console.log("nothing to post");
     return;
@@ -221,6 +222,28 @@ async function run() {
         console.log("carousel posted", mediaId, roundup.length);
       } catch (error) {
         console.error("carousel failed", String(error));
+      }
+    }
+    if (windowRecap) {
+      try {
+        const { window: w, deals } = windowRecap;
+        const urls: string[] = [];
+        const cover = await render(browser, "titel-feed.html", "feed", windowCoverData(w.name, deals, now));
+        urls.push(await d.host.upload(`${stamp}/window-0-cover.jpg`, cover));
+        const photos: (Photo | null)[] = [];
+        for (const [i, s] of deals.entries()) {
+          const [data, photo] = await plakat(s);
+          photos.push(photo);
+          const img = await render(browser, "transfer-plakat-feed.html", "feed", data);
+          urls.push(await d.host.upload(`${stamp}/window-${i + 1}-${slug(s)}.jpg`, img));
+        }
+        const end = await render(browser, "folgen-feed.html", "feed", followData());
+        urls.push(await d.host.upload(`${stamp}/window-9-follow.jpg`, end));
+        const mediaId = await d.ig.publish("carousel", urls, withCredits(windowCaption(w.name, deals), photos));
+        state.posts.push({ at: new Date().toISOString(), format: "window", keys: deals.map((s) => s.key), mediaId });
+        console.log("window posted", mediaId, deals.length);
+      } catch (error) {
+        console.error("window failed", String(error));
       }
     }
     if (recap.length) {

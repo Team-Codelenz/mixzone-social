@@ -315,3 +315,31 @@ export function recapCoverData(stories: Story[], now: Date): Record<string, unkn
     moves: stories.map((s) => ({ name: fullName(s.fact), nach: s.fact.to_club, stufe: STUFE[s.fact.stage] })),
   };
 }
+
+export function windowCaption(name: string, stories: Story[]): string {
+  return [
+    `Biggest deals of the ${name}: the top ${stories.length} transfers by reported fee.`,
+    searchLine(stories),
+    "",
+    ...stories.map((s, i) => `${i + 1}. ${fullName(s.fact)}: ${s.fact.from_club} to ${s.fact.to_club}, €${s.fact.fee_millions}m. Source: ${s.source}.`),
+    "",
+    "Which one will be worth the money?",
+    "Save this post and send it to a mate who followed the window.",
+    FOLLOW,
+    "",
+    hashtags(stories),
+  ].join("\n");
+}
+
+export function windowCoverData(name: string, stories: Story[], now: Date): Record<string, unknown> {
+  const datum = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", day: "numeric", month: "short" }).format(now);
+  return {
+    lang: "en",
+    datum,
+    zeile1: "Biggest deals",
+    zeile2: "of the window.",
+    unterzeile: `${name}: the top ${stories.length} by reported fee.`,
+    wisch: "Swipe for the ranking",
+    moves: stories.map((s, i) => ({ name: `${i + 1}. ${fullName(s.fact)}`, nach: `${s.fact.to_club} · €${s.fact.fee_millions}m`, stufe: STUFE[s.fact.stage] })),
+  };
+}
