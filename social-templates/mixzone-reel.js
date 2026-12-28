@@ -1,7 +1,7 @@
 (function () {
   const D = window.MIXZONE_DATA || DATA;
-  const HOOK = 2.4;
-  const MOVE = D.mode === "countdown" ? 3.4 : 4.4;
+  const HOOK = D.mode === "countdown" ? 3.0 : 2.4;
+  const MOVE = 4.4;
   const OUTRO = 2.8;
   const WIPE = 0.36;
   const STAGES = {
