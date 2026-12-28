@@ -28,6 +28,7 @@ export interface State {
   deals?: Record<string, Story>;
   music?: string[];
   audioProbe?: string;
+  statsProbe?: string;
 }
 
 export interface Limits {

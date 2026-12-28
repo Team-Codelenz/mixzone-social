@@ -122,6 +122,12 @@ async function run() {
   await Deno.mkdir(statePath.slice(0, statePath.lastIndexOf("/")), { recursive: true });
   const state = await loadState(statePath);
   prune(state, now);
+  const statsToken = env("META_ACCESS_TOKEN");
+  const statsUser = env("META_IG_USER_ID");
+  if (statsToken && statsUser && state.statsProbe !== `${viennaParts(now).day}-${Math.floor(viennaParts(now).hour / 3)}`) {
+    state.statsProbe = `${viennaParts(now).day}-${Math.floor(viennaParts(now).hour / 3)}`;
+    await logStats(statsToken, statsUser, env("META_GRAPH_VERSION") ?? "v24.0");
+  }
 
   const igToken = env("META_ACCESS_TOKEN");
   const igUser = env("META_IG_USER_ID");
@@ -341,6 +347,40 @@ async function reelIssue(day: string, url: string, caption: string): Promise<str
     return null;
   }
   return ((await res.json()) as { html_url: string }).html_url;
+}
+
+async function logStats(token: string, igUser: string, version: string) {
+  try {
+    const list = new URL(`https://graph.facebook.com/${version}/${igUser}/media`);
+    list.searchParams.set("fields", "id,media_type,media_product_type,timestamp,like_count,comments_count,permalink");
+    list.searchParams.set("limit", "12");
+    list.searchParams.set("access_token", token);
+    const res = await fetch(list);
+    const body = await res.json() as { data?: Record<string, string | number>[]; error?: unknown };
+    if (!res.ok) {
+      console.log("stats media failed:", res.status, JSON.stringify(body.error ?? body).slice(0, 300));
+      return;
+    }
+    for (const m of body.data ?? []) {
+      const ins = new URL(`https://graph.facebook.com/${version}/${m.id}/insights`);
+      ins.searchParams.set("metric", "views,reach,saved,shares,total_interactions");
+      ins.searchParams.set("access_token", token);
+      const r = await fetch(ins);
+      const ib = await r.json() as { data?: { name: string; values?: { value: number }[] }[]; error?: { message?: string } };
+      const vals = r.ok ? (ib.data ?? []).map((x) => `${x.name}=${x.values?.[0]?.value ?? "?"}`).join(" ") : `insights ${r.status} ${ib.error?.message ?? ""}`.slice(0, 200);
+      console.log("stats:", m.timestamp, m.media_product_type, m.media_type, `likes=${m.like_count ?? "?"}`, vals);
+    }
+    const acc = new URL(`https://graph.facebook.com/${version}/${igUser}/insights`);
+    acc.searchParams.set("metric", "reach,views,follows_and_unfollows");
+    acc.searchParams.set("period", "day");
+    acc.searchParams.set("metric_type", "total_value");
+    acc.searchParams.set("breakdown", "follow_type");
+    acc.searchParams.set("access_token", token);
+    const ar = await fetch(acc);
+    console.log("stats account:", ar.status, (await ar.text()).slice(0, 800));
+  } catch (error) {
+    console.log("stats failed:", String(error).slice(0, 300));
+  }
 }
 
 function slug(s: Story): string {
