@@ -126,8 +126,8 @@ async function run() {
   prune(state, now);
   const probeToken = env("META_ACCESS_TOKEN");
   const probeUser = env("META_IG_USER_ID");
-  if (probeToken && probeUser && state.audioProbe !== `${viennaParts(now).day}c`) {
-    state.audioProbe = `${viennaParts(now).day}c`;
+  if (probeToken && probeUser && state.audioProbe !== `${viennaParts(now).day}d`) {
+    state.audioProbe = `${viennaParts(now).day}d`;
     try {
       const search = audioSearch({ accessToken: probeToken, igUserId: probeUser, graphVersion: env("META_GRAPH_VERSION") ?? "v24.0" });
       for (const song of SONGS) {
