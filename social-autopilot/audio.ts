@@ -12,23 +12,21 @@ export interface Song {
 }
 
 export const SONGS: Song[] = [
-  { artist: "The White Stripes", title: "Seven Nation Army" },
-  { artist: "Avicii", title: "The Nights" },
-  { artist: "Kasabian", title: "Club Foot" },
   { artist: "Fred again..", title: "Delilah" },
-  { artist: "Imagine Dragons", title: "Believer" },
-  { artist: "Swedish House Mafia", title: "Don't You Worry Child" },
-  { artist: "Hans Zimmer", title: "Time" },
   { artist: "Fisher", title: "Losing It" },
-  { artist: "Coldplay", title: "Viva La Vida" },
+  { artist: "Kenya Grace", title: "Strangers" },
+  { artist: "Avicii", title: "The Nights" },
+  { artist: "John Summit", title: "Where You Are" },
+  { artist: "Bicep", title: "Glue" },
+  { artist: "Peggy Gou", title: "(It Goes Like) Nanana" },
+  { artist: "Hans Zimmer", title: "Time" },
+  { artist: "Fred again..", title: "Rumble" },
+  { artist: "Calvin Harris", title: "Miracle" },
+  { artist: "The White Stripes", title: "Seven Nation Army" },
+  { artist: "Overmono", title: "Good Lies" },
   { artist: "Martin Garrix", title: "Animals" },
-  { artist: "M83", title: "Midnight City" },
-  { artist: "Imagine Dragons", title: "Natural" },
-  { artist: "Calvin Harris", title: "Feel So Close" },
-  { artist: "Two Steps From Hell", title: "Victory" },
-  { artist: "Queen", title: "We Will Rock You" },
-  { artist: "Avicii", title: "Levels" },
-];
+  { artist: "Swedish House Mafia", title: "Don't You Worry Child" },
+]
 
 function norm(s: string): string {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
