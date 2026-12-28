@@ -214,16 +214,16 @@ export function roundupCaption(stories: Story[], now: Date): string {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", hour: "2-digit", hourCycle: "h23" }).format(now));
   const top = stories[0];
   const more = stories.length - 1;
-  const head = `${hook(top)}${more > 0 ? ` Plus ${more} more ${more === 1 ? "move" : "moves"} ${hour < 16 ? "this morning" : "today"}.` : ""}`;
+  const head = `Rumours of the day: ${hook(top)}${more > 0 ? ` Plus ${more} more ${more === 1 ? "story" : "stories"} ${hour < 16 ? "this morning" : "today"}.` : ""}`;
   return [
     head,
     searchLine(stories),
     "",
-    "Swipe through, every move laid out plainly.",
+    "Swipe through, every rumour and every round of talks laid out plainly.",
     "",
     ...stories.map(line),
     "",
-    "Which one is the best business?",
+    "Which one would you want at your club?",
     "Send this to a mate who follows the window.",
     FOLLOW,
     "",
@@ -236,10 +236,10 @@ export function coverData(stories: Story[], now: Date): Record<string, unknown> 
   return {
     lang: "en",
     datum,
-    zeile1: "Transfer",
-    zeile2: "update.",
-    unterzeile: `${stories.length} ${stories.length === 1 ? "move" : "moves"} you need to know.`,
-    wisch: "Swipe for every move",
+    zeile1: "Rumours",
+    zeile2: "of the day.",
+    unterzeile: `${stories.length} ${stories.length === 1 ? "move" : "moves"} in the works. Nothing done yet.`,
+    wisch: "Swipe for every rumour",
     moves: stories.map((s) => ({ name: fullName(s.fact), nach: s.fact.to_club, stufe: STUFE[s.fact.stage] })),
   };
 }

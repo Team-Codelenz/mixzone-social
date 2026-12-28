@@ -61,16 +61,16 @@ export function isFresh(item: { published: string }, now: Date): boolean {
 
 export const LIMITS: Limits = {
   storiesPerDay: 8,
-  carouselsPerDay: 2,
+  carouselsPerDay: 1,
   storiesPerRun: 2,
-  roundupHours: [13, 21],
+  roundupHours: [20],
   minRoundup: 2,
-  maxRoundup: 6,
+  maxRoundup: 8,
   reelHour: 18,
   minReel: 2,
   maxReel: 4,
-  feedPerDay: 7,
-  feedGapMinutes: 60,
+  feedPerDay: 3,
+  feedGapMinutes: 120,
   feedHours: [8, 23],
   breakingFee: 0,
   recapHour: 22,
@@ -152,6 +152,8 @@ export function storiesToPost(state: State, now: Date, limits: Limits = LIMITS):
     .slice(0, left);
 }
 
+export const RUMOUR_STAGES: Stage[] = ["rumour", "negotiation", "collapsed"];
+
 export function roundupDue(state: State, now: Date, limits: Limits = LIMITS): Story[] {
   const { day, hour } = viennaParts(now);
   const slot = [...limits.roundupHours].reverse().find((h) => hour >= h);
@@ -165,7 +167,7 @@ export function roundupDue(state: State, now: Date, limits: Limits = LIMITS): St
   if (doneInSlot) return [];
   const cutoff = now.getTime() - 24 * 3600_000;
   const pool = Object.values(state.stories)
-    .filter((s) => !s.inRoundup && s.feedPostedStage !== s.fact.stage && new Date(s.seenAt).getTime() >= cutoff)
+    .filter((s) => !s.inRoundup && RUMOUR_STAGES.includes(s.fact.stage) && new Date(s.seenAt).getTime() >= cutoff)
     .sort((a, b) => HOOK_RANK[b.fact.stage] - HOOK_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))
     .slice(0, limits.maxRoundup);
   return pool.length >= limits.minRoundup ? pool : [];
@@ -173,8 +175,7 @@ export function roundupDue(state: State, now: Date, limits: Limits = LIMITS): St
 
 export function isBreaking(s: Story, limits: Limits = LIMITS): boolean {
   const f = s.fact;
-  if (f.stage === "done" || f.stage === "confirmed") return true;
-  return f.stage === "negotiation" && !f.is_loan && (f.fee_millions ?? 0) >= limits.breakingFee;
+  return (f.stage === "done" || f.stage === "confirmed") && (f.fee_millions ?? 0) >= limits.breakingFee;
 }
 
 export function breakingDue(state: State, now: Date, limits: Limits = LIMITS): Story | null {

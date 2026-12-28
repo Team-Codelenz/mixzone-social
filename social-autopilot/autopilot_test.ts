@@ -56,7 +56,7 @@ Deno.test("sanitize cleans colours and exclamation marks", () => {
 
 Deno.test("story is posted once per stage and roundup needs two moves", () => {
   const state = emptyState();
-  const now = new Date("2026-12-27T12:30:00Z");
+  const now = new Date("2026-12-27T19:30:00Z");
   upsertStory(state, fact(), item, now);
   assertEquals(storiesToPost(state, now).length, 1);
   state.stories["varga|fc nordhafen"].storyPostedStage = "negotiation";
@@ -67,19 +67,21 @@ Deno.test("story is posted once per stage and roundup needs two moves", () => {
   assertEquals(storiesToPost(state, now).length, 1);
   assertEquals(roundupDue(state, now).length, 0);
   upsertStory(state, fact({ player_last_name: "Morel", to_club: "SV Donaufeld" }), item, now);
-  assertEquals(roundupDue(state, now).length, 2);
+  assertEquals(roundupDue(state, now).length, 0);
+  upsertStory(state, fact({ stage: "rumour", player_last_name: "Klein", to_club: "Lazio" }), item, now);
+  assertEquals(roundupDue(state, now).map((s) => s.fact.player_last_name).sort(), ["Klein", "Morel"]);
   state.posts.push({ at: now.toISOString(), format: "carousel", keys: [], mediaId: "1" });
   assertEquals(roundupDue(state, now).length, 0);
 });
 
-Deno.test("roundup waits for the 13:00 slot in Vienna", () => {
+Deno.test("Gerüchte-Karussell kommt einmal am Tag um 20 Uhr Wiener Zeit", () => {
   const state = emptyState();
   const early = new Date("2026-12-27T09:00:00Z");
   upsertStory(state, fact(), item, early);
   upsertStory(state, fact({ player_last_name: "Morel", to_club: "SV Donaufeld" }), item, early);
   assertEquals(roundupDue(state, early).length, 0);
-  assertEquals(roundupDue(state, new Date("2026-12-27T11:05:00Z")).length, 0);
-  assertEquals(roundupDue(state, new Date("2026-12-27T12:05:00Z")).length, 2);
+  assertEquals(roundupDue(state, new Date("2026-12-27T18:05:00Z")).length, 0);
+  assertEquals(roundupDue(state, new Date("2026-12-27T19:05:00Z")).length, 2);
 });
 
 Deno.test("template data and caption follow the house rules", () => {
@@ -93,7 +95,7 @@ Deno.test("template data and caption follow the house rules", () => {
   assertEquals(d.nach.kurz, "NOR");
   assertEquals(clubCode("Manchester United"), "MUN");
   const caption = roundupCaption([s], now);
-  assert(caption.startsWith("Tomás Varga to FC Nordhafen: talks underway with Sporting Almada."));
+  assert(caption.startsWith("Rumours of the day: Tomás Varga to FC Nordhafen: talks underway with Sporting Almada."));
   assert(caption.includes("\nFC Nordhafen transfer news · Sporting Almada transfer news\n"));
   assert(caption.endsWith("#Nordhafen #SportingAlmada #PremierLeague #TransferNews #TransferWindow"));
   assert(caption.includes("Follow @mixedzone_football"));
@@ -155,8 +157,10 @@ Deno.test("big agreed moves get one feed post in daytime, then wait for the gap"
   s.feedPostedStage = "done";
   state.posts.push({ at: noon.toISOString(), format: "feed", keys: [s.key], mediaId: "m" });
   upsertStory(state, fact({ stage: "confirmed", player_last_name: "Other", to_club: "Chelsea" }), item, noon);
-  assertEquals(breakingDue(state, new Date("2026-12-27T11:30:00Z")), null);
-  assertEquals(breakingDue(state, new Date("2026-12-27T12:01:00Z"))?.fact.player_last_name, "Other");
+  assertEquals(breakingDue(state, new Date("2026-12-27T12:30:00Z")), null);
+  assertEquals(breakingDue(state, new Date("2026-12-27T13:01:00Z"))?.fact.player_last_name, "Other");
+  upsertStory(state, fact({ stage: "negotiation", player_last_name: "Talks", to_club: "Roma", fee_millions: 90 }), item, noon);
+  assertEquals(breakingDue(state, new Date("2026-12-27T13:01:00Z"))?.fact.player_last_name, "Other");
   const cap = singleCaption(s);
   assert(cap.startsWith("Agreed: Tomás Varga to FC Nordhafen from Sporting Almada.\nFC Nordhafen transfer news · Sporting Almada transfer news\n"));
   assert(cap.includes("Follow @mixedzone_football"));
@@ -326,7 +330,7 @@ Deno.test("Beschreibungen fordern zum Weiterleiten auf statt zum Kommentieren", 
   const b = upsertStory(emptyState(), fact({ stage: "collapsed", from_club: "Chelsea", to_club: "Inter" }), item, now);
   assert(singleCaption(b).includes("\nWhere should Varga go next?\nSend this to a Chelsea fan.\n"));
   const r = roundupCaption([a, b], now);
-  assert(r.includes("Which one is the best business?\nSend this to a mate who follows the window."));
+  assert(r.includes("Which one would you want at your club?\nSend this to a mate who follows the window."));
   assert(!/comments/i.test(singleCaption(a) + r));
 });
 
@@ -420,4 +424,15 @@ Deno.test("Musik: echte Trend-Songs passend zur Nationalität von Platz 1, sonst
   assertEquals(pages, [undefined, "c1"]);
   const lib = await pickTrack((q) => Promise.resolve(q === null ? { status: 200, tracks: [], raw: "" } : { status: 200, tracks: [{ id: "b", title: "Tropa Do Phonk", artist: "cloud cover" }], raw: "" }), "br", []);
   assertEquals(lib?.id, "b");
+});
+
+Deno.test("höchstens 3 Einzelposts am Tag, nur fixe Wechsel", async () => {
+  const { breakingDue, LIMITS } = await import("./plan.ts");
+  assertEquals(LIMITS.feedPerDay, 3);
+  assertEquals(LIMITS.carouselsPerDay, 1);
+  const state = emptyState();
+  const t0 = new Date("2026-12-29T08:00:00Z");
+  for (let i = 0; i < 3; i++) state.posts.push({ at: new Date(t0.getTime() - i * 3 * 3600_000 + 3600_000).toISOString(), format: "feed", keys: [], mediaId: `m${i}` });
+  upsertStory(state, fact({ stage: "done", player_last_name: "Fourth", to_club: "Chelsea" }), item, new Date("2026-12-29T15:00:00Z"));
+  assertEquals(breakingDue(state, new Date("2026-12-29T15:30:00Z")), null);
 });
