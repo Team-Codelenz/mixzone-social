@@ -6,7 +6,7 @@ import { fetchArticle } from "./article.ts";
 import { musicFiles, pickMusic, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
 import { breakingDue, emptyState, isFresh, LIMITS, newItems, prune, recapDue, reelDue, roundupDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
-import { coverData, followData, recapCaption, recapCoverData, reelCaption, reelData, roundupCaption, singleCaption, templateData, withCredits } from "./content.ts";
+import { coverData, followData, photoFirst, recapCaption, recapCoverData, reelCaption, reelData, roundupCaption, singleCaption, templateData, withCredits } from "./content.ts";
 import { type Photo, photoFinder } from "./photo.ts";
 import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
 
@@ -202,12 +202,14 @@ async function run() {
     if (roundup.length) {
       try {
         const urls: string[] = [];
+        const prepared: [Story, Record<string, unknown>, Photo | null][] = [];
+        for (const s of roundup) prepared.push([s, ...(await plakat(s))]);
+        const ordered = photoFirst(prepared, (p) => p[2] !== null);
+        roundup.splice(0, roundup.length, ...ordered.map((p) => p[0]));
         const cover = await render(browser, "titel-feed.html", "feed", coverData(roundup, now));
         urls.push(await d.host.upload(`${stamp}/roundup-0-cover.jpg`, cover));
-        const photos: (Photo | null)[] = [];
-        for (const [i, s] of roundup.entries()) {
-          const [data, photo] = await plakat(s);
-          photos.push(photo);
+        const photos = ordered.map((p) => p[2]);
+        for (const [i, [s, data]] of ordered.entries()) {
           const img = await render(browser, "transfer-plakat-feed.html", "feed", data);
           urls.push(await d.host.upload(`${stamp}/roundup-${i + 1}-${slug(s)}.jpg`, img));
         }
@@ -224,12 +226,14 @@ async function run() {
     if (recap.length) {
       try {
         const urls: string[] = [];
+        const prepared: [Story, Record<string, unknown>, Photo | null][] = [];
+        for (const s of recap) prepared.push([s, ...(await plakat(s))]);
+        const ordered = photoFirst(prepared, (p) => p[2] !== null);
+        recap.splice(0, recap.length, ...ordered.map((p) => p[0]));
         const cover = await render(browser, "titel-feed.html", "feed", recapCoverData(recap, now));
         urls.push(await d.host.upload(`${stamp}/recap-0-cover.jpg`, cover));
-        const photos: (Photo | null)[] = [];
-        for (const [i, s] of recap.entries()) {
-          const [data, photo] = await plakat(s);
-          photos.push(photo);
+        const photos = ordered.map((p) => p[2]);
+        for (const [i, [s, data]] of ordered.entries()) {
           const img = await render(browser, "transfer-plakat-feed.html", "feed", data);
           urls.push(await d.host.upload(`${stamp}/recap-${i + 1}-${slug(s)}.jpg`, img));
         }

@@ -317,3 +317,22 @@ Deno.test("Tagesrückblick ab 22 Uhr mit allen fixen Wechseln des Tages, einmal 
   assert(cap.startsWith("Done deals of the day, 28 December: 2 transfers agreed or official."));
   assert(!/here we go/i.test(cap));
 });
+
+Deno.test("Beschreibungen fordern zum Weiterleiten auf statt zum Kommentieren", async () => {
+  const { singleCaption } = await import("./content.ts");
+  const now = new Date("2026-12-28T11:00:00Z");
+  const a = upsertStory(emptyState(), fact({ stage: "done", to_club: "Arsenal" }), item, now);
+  assert(singleCaption(a).includes("\nSend this to an Arsenal fan.\n"));
+  const b = upsertStory(emptyState(), fact({ stage: "collapsed", from_club: "Chelsea", to_club: "Inter" }), item, now);
+  assert(singleCaption(b).includes("\nSend this to a Chelsea fan.\n"));
+  const r = roundupCaption([a, b], now);
+  assert(r.includes("Send this to a mate who follows the window."));
+  assert(!/comments/i.test(singleCaption(a) + r));
+});
+
+Deno.test("der stärkste Wechsel mit Foto kommt auf Folie 2", async () => {
+  const { photoFirst } = await import("./content.ts");
+  assertEquals(photoFirst(["a", "B", "c", "D"], (x) => x === x.toUpperCase()), ["B", "a", "c", "D"]);
+  assertEquals(photoFirst(["A", "b"], (x) => x === x.toUpperCase()), ["A", "b"]);
+  assertEquals(photoFirst(["a", "b"], (x) => x === x.toUpperCase()), ["a", "b"]);
+});

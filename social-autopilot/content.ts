@@ -174,10 +174,20 @@ function hook(s: Story): string {
   return `${name} to ${f.to_club}? Rumour reported by ${s.source}.`;
 }
 
+function fanOf(club: string | null): string {
+  if (!club) return "a mate who follows the window";
+  return `${/^[aeiou]/i.test(club) ? "an" : "a"} ${club} fan`;
+}
+
 function question(s: Story): string {
   const f = s.fact;
-  if (f.stage === "collapsed") return `Where should ${f.player_last_name} go next?`;
-  return `Good move for ${f.to_club}? Tell us in the comments.`;
+  if (f.stage === "collapsed") return `Send this to ${fanOf(f.from_club ?? f.to_club)}.`;
+  return `Send this to ${fanOf(f.to_club)}.`;
+}
+
+export function photoFirst<T>(items: T[], has: (t: T) => boolean): T[] {
+  const i = items.findIndex(has);
+  return i <= 0 ? items : [items[i], ...items.slice(0, i), ...items.slice(i + 1)];
 }
 
 const FOLLOW = "Follow @mixedzone_football for every move this window.";
@@ -212,7 +222,7 @@ export function roundupCaption(stories: Story[], now: Date): string {
     "",
     ...stories.map(line),
     "",
-    "Which one is the best business? Tell us in the comments.",
+    "Send this to a mate who follows the window.",
     FOLLOW,
     "",
     hashtags(stories),
@@ -283,7 +293,7 @@ export function recapCaption(stories: Story[], now: Date): string {
     "",
     ...stories.map(line),
     "",
-    "Save this post to keep track of the window. Which deal wins the day?",
+    "Save this post and send it to a mate who follows the window.",
     FOLLOW,
     "",
     hashtags(stories),
