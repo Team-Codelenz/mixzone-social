@@ -95,7 +95,7 @@ async function check() {
     const search = audioSearch({ accessToken: token, igUserId: igUser, graphVersion: version });
     for (const q of [moodFor(new Date()), null]) {
       const r = await search(q);
-      console.log("check audio:", q ?? "trending", r.status, r.tracks.length, r.tracks.slice(0, 3).map((t) => `${t.title} / ${t.artist}`).join(" | ") || r.raw);
+      console.log("check audio:", q ?? "trending", r.status, r.tracks.length, r.tracks.slice(0, 8).map((t) => `${t.title} / ${t.artist}`).join(" | ") || r.raw);
     }
   } else console.log("check meta: missing");
   const sbUrl = env("SUPABASE_URL");
@@ -126,13 +126,13 @@ async function run() {
   prune(state, now);
   const probeToken = env("META_ACCESS_TOKEN");
   const probeUser = env("META_IG_USER_ID");
-  if (probeToken && probeUser && state.audioProbe !== viennaParts(now).day) {
-    state.audioProbe = viennaParts(now).day;
+  if (probeToken && probeUser && state.audioProbe !== `${viennaParts(now).day}b`) {
+    state.audioProbe = `${viennaParts(now).day}b`;
     try {
       const search = audioSearch({ accessToken: probeToken, igUserId: probeUser, graphVersion: env("META_GRAPH_VERSION") ?? "v24.0" });
       for (const q of [moodFor(now), null]) {
         const r = await search(q);
-        console.log("check audio:", q ?? "trending", r.status, r.tracks.length, r.tracks.slice(0, 3).map((t) => `${t.title} / ${t.artist}`).join(" | ") || r.raw);
+        console.log("check audio:", q ?? "trending", r.status, r.tracks.length, r.tracks.slice(0, 8).map((t) => `${t.title} / ${t.artist}`).join(" | ") || r.raw);
       }
     } catch (error) {
       console.log("check audio failed:", String(error).slice(0, 300));

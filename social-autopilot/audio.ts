@@ -16,7 +16,8 @@ function str(v: unknown): string {
 }
 
 export function parseTracks(body: unknown): Track[] {
-  const data = (body as { data?: unknown })?.data;
+  const b = body as { data?: unknown; audio?: unknown } | null;
+  const data = b?.audio ?? b?.data;
   if (!Array.isArray(data)) return [];
   return data
     .map((d) => {
