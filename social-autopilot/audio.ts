@@ -5,48 +5,52 @@ export interface Track {
   link?: string;
 }
 
-export const MOODS = ["cinematic hip hop", "epic electronic", "drum and bass", "stadium anthem", "hip hop instrumental", "energetic house", "cinematic sport", "afrobeats instrumental"];
+export type Region = "tr" | "br" | "es" | "fr" | "de" | "uk" | "afro" | "us";
 
-export interface Song {
-  artist: string;
-  title: string;
-}
+export const ARTISTS: Record<Region, string[]> = {
+  tr: ["Tarkan", "Ezhel", "Lvbel C5", "Uzi", "Motive", "Sefo", "Murda", "Reynmen", "Semicenk", "Cakal", "Mabel Matiz", "Blok3", "Heijan"],
+  br: ["Anitta", "Ludmilla", "Matuê", "L7nnon", "Veigh", "Kevin O Chris", "Pedro Sampaio", "MC Ryan SP", "Teto", "MC IG", "Orochi", "Filipe Ret"],
+  es: ["Bad Bunny", "Quevedo", "Myke Towers", "Feid", "Rauw Alejandro", "Karol G", "Bizarrap", "Peso Pluma", "Anuel AA", "Ozuna", "J Balvin", "Saiko", "Morad", "Duki", "Trueno", "Young Miko", "Rels B"],
+  fr: ["Ninho", "Jul", "Gims", "SDM", "Tiakola", "Werenoi", "PLK", "Aya Nakamura", "Gazo", "Damso", "Booba"],
+  de: ["Apache 207", "Luciano", "Ufo361", "RAF Camora", "Bonez MC", "Shirin David", "Ayliva", "Pashanim", "Nimo", "Bushido", "Capital Bra", "Sido"],
+  uk: ["Central Cee", "Dave", "Stormzy", "Aitch", "J Hus", "Skepta", "Headie One", "Digga D", "Fredo"],
+  afro: ["Rema", "Burna Boy", "Wizkid", "Asake", "Tems", "Ayra Starr", "Davido", "Tyla"],
+  us: ["Travis Scott", "Drake", "Kendrick Lamar", "Future", "Metro Boomin", "21 Savage", "Lil Baby", "Don Toliver", "Playboi Carti", "Gunna", "J. Cole", "Post Malone", "Lil Uzi Vert", "A$AP Rocky"],
+};
 
-export const SONGS: Song[] = [
-  { artist: "Hans Zimmer", title: "Time" },
-  { artist: "Arctic Monkeys", title: "505" },
-  { artist: "Rema", title: "Calm Down" },
-  { artist: "Aurora", title: "Runaway" },
-  { artist: "The Neighbourhood", title: "Sweater Weather" },
-  { artist: "Ludovico Einaudi", title: "Experience" },
-  { artist: "The Weeknd", title: "Blinding Lights" },
-  { artist: "Arctic Monkeys", title: "Do I Wanna Know?" },
-  { artist: "Tems", title: "Free Mind" },
-  { artist: "The White Stripes", title: "Seven Nation Army" },
-];
+const COUNTRIES: Record<string, Region> = {
+  turkey: "tr", turkiye: "tr",
+  brazil: "br", portugal: "br",
+  spain: "es", argentina: "es", colombia: "es", mexico: "es", uruguay: "es", chile: "es", venezuela: "es", ecuador: "es", paraguay: "es", peru: "es",
+  france: "fr", belgium: "fr", morocco: "fr", algeria: "fr", senegal: "fr", "ivory coast": "fr", "cote d ivoire": "fr", cameroon: "fr", mali: "fr", tunisia: "fr", guinea: "fr",
+  germany: "de", austria: "de", switzerland: "de",
+  england: "uk", scotland: "uk", wales: "uk", ireland: "uk", "northern ireland": "uk",
+  nigeria: "afro", ghana: "afro", "south africa": "afro",
+};
+
+const LIBRARY: Record<Region, string> = { tr: "istanbul", br: "brazilian phonk", es: "reggaeton", fr: "afro trap", de: "trap beat", uk: "uk rap", afro: "afrobeats", us: "trap beat" };
+
+const SEASONAL = /christmas|xmas|santa|snow|winter|navidad|mistletoe|holly|jingle|noel|weihnacht|new year/i;
 
 function norm(s: string): string {
-  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9$ ]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-export function matchSong(tracks: Track[], song: Song): Track | null {
-  const title = norm(song.title);
-  const artist = norm(song.artist).split(" ")[0];
-  return tracks.find((t) => {
-    const tt = norm(t.title);
-    return (tt === title || tt.startsWith(`${title} `)) && !/\b(cover|karaoke|instrumental|remix|sped up|slowed|tribute)\b/.test(tt) && norm(t.artist).includes(artist);
-  }) ?? null;
+export function regionOf(nationality: string | null | undefined): Region {
+  return COUNTRIES[norm(nationality ?? "")] ?? "us";
 }
 
-export function songOrder(now: Date, songs: Song[] = SONGS): Song[] {
-  const week = Math.floor(now.getTime() / (7 * 86_400_000));
-  const start = week % songs.length;
-  return [...songs.slice(start), ...songs.slice(0, start)];
+export function artistRegion(t: Track): Region | null {
+  const a = ` ${norm(t.artist)} `;
+  for (const [region, names] of Object.entries(ARTISTS) as [Region, string[]][]) {
+    if (names.some((n) => a.includes(` ${norm(n)} `))) return region;
+  }
+  return null;
 }
 
-export function moodFor(now: Date, moods: string[] = MOODS): string {
-  const week = Math.floor(now.getTime() / (7 * 86_400_000));
-  return moods[week % moods.length];
+export function chooseFromTrending(tracks: Track[], region: Region, used: string[]): Track | null {
+  const fresh = tracks.filter((t) => !used.includes(t.id) && !SEASONAL.test(t.title));
+  return fresh.find((t) => artistRegion(t) === region) ?? fresh.find((t) => artistRegion(t) === "us") ?? fresh.find((t) => artistRegion(t) !== null) ?? null;
 }
 
 function str(v: unknown): string {
@@ -76,11 +80,12 @@ export interface AudioConfig {
 }
 
 export function audioSearch(cfg: AudioConfig, fetcher: typeof fetch = fetch) {
-  return async (query: string | null): Promise<{ status: number; tracks: Track[]; raw: string }> => {
+  return async (query: string | null, after?: string): Promise<{ status: number; tracks: Track[]; raw: string; after?: string }> => {
     const url = new URL(`https://graph.facebook.com/${cfg.graphVersion}/ig_audio`);
     url.searchParams.set("audio_type", "music");
     url.searchParams.set("user_id", cfg.igUserId);
     if (query) url.searchParams.set("search_query", query);
+    if (after) url.searchParams.set("after", after);
     url.searchParams.set("access_token", cfg.accessToken);
     const res = await fetcher(url);
     const raw = await res.text();
@@ -90,32 +95,38 @@ export function audioSearch(cfg: AudioConfig, fetcher: typeof fetch = fetch) {
     } catch {
       body = null;
     }
-    return { status: res.status, tracks: res.ok ? parseTracks(body) : [], raw: raw.slice(0, 400) };
+    const next = (body as { paging?: { cursors?: { after?: string } } } | null)?.paging?.cursors?.after;
+    return { status: res.status, tracks: res.ok ? parseTracks(body) : [], raw: raw.slice(0, 400), after: next };
   };
 }
 
-export async function pickTrack(search: (q: string | null) => Promise<{ status: number; tracks: Track[]; raw: string }>, now: Date, used: string[], tries = 6): Promise<Track | null> {
-  for (const song of songOrder(now).slice(0, tries)) {
-    const r = await search(`${song.artist} ${song.title}`);
-    if (r.status !== 200) {
-      console.error("audio search failed", r.status, r.raw);
-      return null;
-    }
-    const t = matchSong(r.tracks, song);
-    if (t && !used.includes(t.id)) {
-      console.log("audio", t.id, t.title, t.artist);
-      return t;
-    }
+export type Search = (q: string | null, after?: string) => Promise<{ status: number; tracks: Track[]; raw: string; after?: string }>;
+
+export async function trending(search: Search, pages = 8): Promise<Track[]> {
+  const out: Track[] = [];
+  let after: string | undefined;
+  for (let i = 0; i < pages; i++) {
+    const r = await search(null, after);
+    if (r.status !== 200) break;
+    out.push(...r.tracks);
+    if (!r.after || r.tracks.length === 0) break;
+    after = r.after;
   }
-  const first = moodFor(now);
-  for (const q of [first, ...MOODS.filter((m) => m !== first)].slice(0, 2)) {
-    const r = await search(q);
-    if (r.status !== 200) return null;
-    const t = chooseTrack(r.tracks, used);
-    if (t) {
-      console.log("audio mood", q, t.id, t.title, t.artist);
-      return t;
-    }
+  return out;
+}
+
+export async function pickTrack(search: Search, region: Region, used: string[]): Promise<Track | null> {
+  const t = chooseFromTrending(await trending(search), region, used);
+  if (t) {
+    console.log("audio trending", region, t.id, t.title, t.artist);
+    return t;
   }
-  return null;
+  const r = await search(LIBRARY[region]);
+  if (r.status !== 200) {
+    console.error("audio search failed", r.status, r.raw);
+    return null;
+  }
+  const lib = chooseTrack(r.tracks, used);
+  if (lib) console.log("audio library", region, lib.id, lib.title, lib.artist);
+  return lib;
 }

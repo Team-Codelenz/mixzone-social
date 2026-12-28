@@ -8,7 +8,7 @@ import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extrac
 import { breakingDue, emptyState, isFresh, LIMITS, newItems, prune, recapDue, reelDue, roundupDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
 import { coverData, followData, photoFirst, recapCaption, recapCoverData, reelCaption, reelData, roundupCaption, singleCaption, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import { type Photo, photoFinder } from "./photo.ts";
-import { audioSearch, matchSong, moodFor, pickTrack, SONGS } from "./audio.ts";
+import { artistRegion, audioSearch, pickTrack, regionOf, trending } from "./audio.ts";
 import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
 
 const env = (name: string) => {
@@ -93,10 +93,8 @@ async function check() {
     const lr = await fetch(lim);
     console.log("check publishing limit:", lr.status, (await lr.text()).slice(0, 300));
     const search = audioSearch({ accessToken: token, igUserId: igUser, graphVersion: version });
-    for (const q of [moodFor(new Date()), null]) {
-      const r = await search(q);
-      console.log("check audio:", q ?? "trending", r.status, r.tracks.length, r.tracks.slice(0, 8).map((t) => `${t.title} / ${t.artist}`).join(" | ") || r.raw);
-    }
+    const tracks = await trending(search);
+    console.log("check audio trending:", tracks.length, tracks.filter((t) => artistRegion(t)).map((t) => `${t.title} / ${t.artist}`).join(" | "));
   } else console.log("check meta: missing");
   const sbUrl = env("SUPABASE_URL");
   const sbKey = env("SUPABASE_SERVICE_ROLE_KEY");
@@ -126,31 +124,15 @@ async function run() {
   prune(state, now);
   const probeToken = env("META_ACCESS_TOKEN");
   const probeUser = env("META_IG_USER_ID");
-  if (probeToken && probeUser && state.audioProbe !== `${viennaParts(now).day}g`) {
-    state.audioProbe = `${viennaParts(now).day}g`;
+  if (probeToken && probeUser && state.audioProbe !== `${viennaParts(now).day}h`) {
+    state.audioProbe = `${viennaParts(now).day}h`;
     try {
       const search = audioSearch({ accessToken: probeToken, igUserId: probeUser, graphVersion: env("META_GRAPH_VERSION") ?? "v24.0" });
-      for (const q of ["FE!N", "SICKO MODE", "Goosebumps", "Simarik", "Kuzu Kuzu", "Geceler", "Calm Down", "Sweater Weather", "505", "Blinding Lights", "Seven Nation Army", "Titi Me Pregunto", "Montagem Coral", "Gasolina"]) {
-        const r = await search(q);
-        console.log("check title:", q, r.status, r.tracks.slice(0, 5).map((t) => `${t.title} / ${t.artist}`).join(" | ") || r.raw);
-      }
-      for (const type of ["music", "original_sound"]) {
-        const url = new URL(`https://graph.facebook.com/${env("META_GRAPH_VERSION") ?? "v24.0"}/ig_audio`);
-        url.searchParams.set("audio_type", type);
-        url.searchParams.set("user_id", probeUser);
-        url.searchParams.set("access_token", probeToken);
-        const res = await fetch(url);
-        const text = await res.text();
-        const body = JSON.parse(text);
-        const list = (body.audio ?? body.data ?? []) as Record<string, unknown>[];
-        console.log("check trending:", type, res.status, list.length, "keys", Object.keys(body).join(","), "paging", JSON.stringify(body.paging ?? null).slice(0, 200));
-        console.log("check trending list:", type, list.map((t) => `${t.title} / ${t.display_artist ?? t.ig_username}`).join(" | ").slice(0, 3000));
-      }
-      for (const song of SONGS) {
-        const r = await search(`${song.artist} ${song.title}`);
-        const hit = matchSong(r.tracks, song);
-        console.log("check song:", song.artist, "-", song.title, r.status, hit ? `ok ${hit.id} ${hit.title} / ${hit.artist}` : `missing (${r.tracks.slice(0, 3).map((t) => `${t.title} / ${t.artist}`).join(" | ")})`);
-      }
+      const tracks = await trending(search, 20);
+      const hits = tracks.filter((t) => artistRegion(t));
+      console.log("check trending:", tracks.length, "songs, matching our artists:", hits.length);
+      console.log("check trending hits:", hits.map((t) => `${artistRegion(t)} ${t.title} / ${t.artist}`).join(" | ").slice(0, 4000));
+      console.log("check trending all:", tracks.map((t) => `${t.title} / ${t.artist}`).join(" | ").slice(0, 6000));
     } catch (error) {
       console.log("check audio failed:", String(error).slice(0, 300));
     }
@@ -312,7 +294,7 @@ async function run() {
         const token = env("META_ACCESS_TOKEN");
         const igUser = env("META_IG_USER_ID");
         const track = d.live && token && igUser
-          ? await pickTrack(audioSearch({ accessToken: token, igUserId: igUser, graphVersion: env("META_GRAPH_VERSION") ?? "v24.0" }), now, state.music ?? [])
+          ? await pickTrack(audioSearch({ accessToken: token, igUserId: igUser, graphVersion: env("META_GRAPH_VERSION") ?? "v24.0" }), regionOf(weekly[0].fact.nationality), state.music ?? [])
           : { id: "dry", title: "dry", artist: "dry" };
         if (!track) throw new Error("no music found, weekly reel waits");
         const out = `${here}out/weekly-${stamp}.mp4`;

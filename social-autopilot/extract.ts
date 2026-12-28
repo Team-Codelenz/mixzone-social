@@ -13,6 +13,7 @@ export interface TransferFact {
   player_last_name: string | null;
   position: string | null;
   age: number | null;
+  nationality?: string | null;
   from_club: string | null;
   to_club: string | null;
   fee_millions: number | null;
@@ -34,6 +35,7 @@ export const FACT_SCHEMA = {
     player_last_name: { type: ["string", "null"] },
     position: { type: ["string", "null"] },
     age: { type: ["integer", "null"] },
+    nationality: { type: ["string", "null"] },
     from_club: { type: ["string", "null"] },
     to_club: { type: ["string", "null"] },
     fee_millions: { type: ["number", "null"] },
@@ -52,6 +54,7 @@ export const FACT_SCHEMA = {
     "player_last_name",
     "position",
     "age",
+    "nationality",
     "from_club",
     "to_club",
     "fee_millions",
@@ -82,6 +85,7 @@ You get an item from a news feed: its headline and teaser, and usually the artic
 
 Return one entry in moves for every concrete player transfer between two named clubs that the text reports, at most 8, the most prominent first. Return an empty list when there is none. For each move extract:
 - the player's first and last name, position and age if given
+- nationality: the country the player represents, as its common English name like "Turkey", "Brazil" or "England", from the text or from your own knowledge when you are sure, otherwise null
 - the club the player leaves (from_club) and the club he would join (to_club), with their common English names
 - fee_millions: the reported fee in millions exactly as written in the text, and fee_currency: the currency it is written in (EUR, GBP or USD); both null when no fee is reported
 - is_loan when the move is a loan

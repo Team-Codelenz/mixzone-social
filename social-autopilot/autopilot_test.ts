@@ -388,27 +388,36 @@ Deno.test("Wochen-Countdown: Sonntag ab 19 Uhr, Top 5 der Woche nach Ablöse, ei
   assertEquals(weeklyDue(state, new Date("2027-01-10T20:00:00Z")).length, 0);
 });
 
-Deno.test("Musik: Stimmung wechselt wöchentlich, schon genutzte Songs werden übersprungen", async () => {
-  const { moodFor, chooseTrack, parseTracks, pickTrack, MOODS } = await import("./audio.ts");
-  assert(moodFor(new Date("2027-01-03T12:00:00Z")) !== moodFor(new Date("2027-01-10T12:00:00Z")));
-  const tracks = parseTracks({ data: [{ id: "1", title: "A", artist: "X" }, { id: "2", title: "B", artist: "Y" }] });
-  assertEquals(chooseTrack(tracks, ["1"])?.id, "2");
-  assertEquals(chooseTrack(tracks, ["1", "2"]), null);
-  assertEquals(parseTracks({ audio: [{ audio_id: "7", title: "Energy", display_artist: "Q" }] }), [{ id: "7", title: "Energy", artist: "Q", link: undefined }]);
-  const asked: (string | null)[] = [];
-  const now = new Date("2027-01-10T12:00:00Z");
-  const { songOrder, matchSong } = await import("./audio.ts");
-  const [s1, s2] = songOrder(now);
-  const t = await pickTrack((q) => {
-    asked.push(q);
-    if (asked.length === 1) return Promise.resolve({ status: 200, tracks: [{ id: "c", title: `${s1.title} (Cover)`, artist: "Someone" }], raw: "" });
-    return Promise.resolve({ status: 200, tracks: [{ id: "k", title: `${s2.title} (Karaoke)`, artist: s2.artist }, { id: "9", title: s2.title, artist: s2.artist }], raw: "" });
-  }, now, []);
-  assertEquals(t?.id, "9");
-  assertEquals(asked, [`${s1.artist} ${s1.title}`, `${s2.artist} ${s2.title}`]);
-  assertEquals(matchSong([{ id: "1", title: "Seven Nation Army", artist: "The White Stripes" }], { artist: "The White Stripes", title: "Seven Nation Army" })?.id, "1");
-  assertEquals(matchSong([{ id: "1", title: "Seven Nation Army", artist: "Glitch Mob" }], { artist: "The White Stripes", title: "Seven Nation Army" }), null);
-  const fallback = await pickTrack((q) => Promise.resolve({ status: 200, tracks: MOODS.includes(q ?? "") ? [{ id: "m", title: "Energy", artist: "X" }] : [], raw: "" }), now, []);
-  assertEquals(fallback?.id, "m");
-  assertEquals(await pickTrack(() => Promise.resolve({ status: 400, tracks: [], raw: "err" }), new Date(), []), null);
+Deno.test("Musik: echte Trend-Songs passend zur Nationalität von Platz 1, sonst Bibliothek", async () => {
+  const { regionOf, artistRegion, chooseFromTrending, pickTrack, parseTracks } = await import("./audio.ts");
+  assertEquals(regionOf("Turkey"), "tr");
+  assertEquals(regionOf("Brazil"), "br");
+  assertEquals(regionOf("Côte d'Ivoire"), "fr");
+  assertEquals(regionOf(null), "us");
+  assertEquals(artistRegion({ id: "1", title: "Kuzu Kuzu", artist: "Tarkan" }), "tr");
+  assertEquals(artistRegion({ id: "2", title: "FE!N", artist: "Travis Scott, Playboi Carti" }), "us");
+  assertEquals(artistRegion({ id: "3", title: "Energy", artist: "Giulio Cercato" }), null);
+  const list = [
+    { id: "x", title: "Last Christmas", artist: "Wham!" },
+    { id: "s", title: "Santa Tell Me", artist: "Drake" },
+    { id: "u", title: "FE!N", artist: "Travis Scott" },
+    { id: "t", title: "Geceler", artist: "Ezhel" },
+  ];
+  assertEquals(chooseFromTrending(list, "tr", [])?.id, "t");
+  assertEquals(chooseFromTrending(list, "tr", ["t"])?.id, "u");
+  assertEquals(chooseFromTrending(list, "br", [])?.id, "u");
+  assertEquals(chooseFromTrending(list.slice(0, 2), "us", []), null);
+  assertEquals(parseTracks({ audio: [{ audio_id: "7", title: "Energy", display_artist: "Q" }] })[0].id, "7");
+  const pages: (string | undefined)[] = [];
+  const t = await pickTrack((q, after) => {
+    if (q === null) {
+      pages.push(after);
+      return Promise.resolve(after ? { status: 200, tracks: [list[3]], raw: "" } : { status: 200, tracks: list.slice(0, 2), raw: "", after: "c1" });
+    }
+    return Promise.resolve({ status: 200, tracks: [], raw: "" });
+  }, "tr", []);
+  assertEquals(t?.id, "t");
+  assertEquals(pages, [undefined, "c1"]);
+  const lib = await pickTrack((q) => Promise.resolve(q === null ? { status: 200, tracks: [], raw: "" } : { status: 200, tracks: [{ id: "b", title: "Tropa Do Phonk", artist: "cloud cover" }], raw: "" }), "br", []);
+  assertEquals(lib?.id, "b");
 });
