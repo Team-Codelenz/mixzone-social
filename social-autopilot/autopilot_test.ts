@@ -95,7 +95,7 @@ Deno.test("template data and caption follow the house rules", () => {
   const caption = roundupCaption([s], now);
   assert(caption.startsWith("Tomás Varga to FC Nordhafen: talks underway with Sporting Almada."));
   assert(caption.includes("\nFC Nordhafen transfer news · Sporting Almada transfer news\n"));
-  assert(caption.endsWith("#Nordhafen #SportingAlmada #PremierLeague #TransferNews #TransferWindow #FootballTransfers"));
+  assert(caption.endsWith("#Nordhafen #SportingAlmada #PremierLeague #TransferNews #TransferWindow"));
   assert(caption.includes("Follow @mixedzone_football"));
   assertEquals(viennaStamp(new Date("2026-07-01T10:00:00Z")), "2026-07-01T12:00");
 });
@@ -161,7 +161,7 @@ Deno.test("big agreed moves get one feed post in daytime, then wait for the gap"
   assert(cap.startsWith("Agreed: Tomás Varga to FC Nordhafen from Sporting Almada.\nFC Nordhafen transfer news · Sporting Almada transfer news\n"));
   assert(cap.includes("Follow @mixedzone_football"));
   assert(!/here we go/i.test(cap));
-  assertEquals(hashtags([s]), "#Nordhafen #SportingAlmada #PremierLeague #TransferNews #TransferWindow #FootballTransfers");
+  assertEquals(hashtags([s]), "#Nordhafen #SportingAlmada #PremierLeague #TransferNews #TransferWindow");
 });
 
 Deno.test("alte Meldungen werden nicht mehr gepostet", () => {
@@ -295,7 +295,7 @@ Deno.test("Foto-Suche nimmt nur die passende Fußballer-Seite und bricht sonst s
 Deno.test("bekannte Vereine bekommen ihre üblichen Hashtags", async () => {
   const { hashtags } = await import("./content.ts");
   const s = upsertStory(emptyState(), fact({ to_club: "Real Madrid", from_club: "Arsenal", league: "LaLiga" }), item, new Date("2026-12-27T11:00:00Z"));
-  assertEquals(hashtags([s]), "#RealMadrid #Arsenal #LaLiga #TransferNews #TransferWindow #FootballTransfers");
+  assertEquals(hashtags([s]), "#RealMadrid #Arsenal #LaLiga #TransferNews #TransferWindow");
 });
 
 Deno.test("Tagesrückblick ab 22 Uhr mit allen fixen Wechseln des Tages, einmal pro Tag", async () => {
@@ -322,11 +322,11 @@ Deno.test("Beschreibungen fordern zum Weiterleiten auf statt zum Kommentieren", 
   const { singleCaption } = await import("./content.ts");
   const now = new Date("2026-12-28T11:00:00Z");
   const a = upsertStory(emptyState(), fact({ stage: "done", to_club: "Arsenal" }), item, now);
-  assert(singleCaption(a).includes("\nSend this to an Arsenal fan.\n"));
+  assert(singleCaption(a).includes("\nGood move for Arsenal?\nSend this to an Arsenal fan.\n"));
   const b = upsertStory(emptyState(), fact({ stage: "collapsed", from_club: "Chelsea", to_club: "Inter" }), item, now);
-  assert(singleCaption(b).includes("\nSend this to a Chelsea fan.\n"));
+  assert(singleCaption(b).includes("\nWhere should Varga go next?\nSend this to a Chelsea fan.\n"));
   const r = roundupCaption([a, b], now);
-  assert(r.includes("Send this to a mate who follows the window."));
+  assert(r.includes("Which one is the best business?\nSend this to a mate who follows the window."));
   assert(!/comments/i.test(singleCaption(a) + r));
 });
 
@@ -335,4 +335,13 @@ Deno.test("der stärkste Wechsel mit Foto kommt auf Folie 2", async () => {
   assertEquals(photoFirst(["a", "B", "c", "D"], (x) => x === x.toUpperCase()), ["B", "a", "c", "D"]);
   assertEquals(photoFirst(["A", "b"], (x) => x === x.toUpperCase()), ["A", "b"]);
   assertEquals(photoFirst(["a", "b"], (x) => x === x.toUpperCase()), ["a", "b"]);
+});
+
+Deno.test("nie mehr als 5 Hashtags, wie Instagram es erlaubt", async () => {
+  const { hashtags, roundupCaption } = await import("./content.ts");
+  const now = new Date("2026-12-28T11:00:00Z");
+  const st = emptyState();
+  const many = ["Arsenal", "Chelsea", "Inter", "Napoli"].map((c, i) => upsertStory(st, fact({ player_last_name: `P${i}`, to_club: c, from_club: `Club ${i}` }), item, now));
+  assertEquals(hashtags(many).split(" ").length, 5);
+  assertEquals((roundupCaption(many, now).match(/#\w+/g) ?? []).length, 5);
 });

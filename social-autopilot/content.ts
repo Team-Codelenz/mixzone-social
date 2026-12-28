@@ -144,8 +144,8 @@ function clubTag(name: string | null): string | null {
 export function hashtags(stories: Story[]): string {
   const league = stories.map((s) => LEAGUE_TAG[(s.fact.league ?? "").toLowerCase()]).find(Boolean);
   const clubs = stories.flatMap((s) => [clubTag(s.fact.to_club), clubTag(s.fact.from_club)]).filter((t): t is string => !!t);
-  const tags = [...[...new Set(clubs)].slice(0, 4), league ?? "#Football", "#TransferNews", "#TransferWindow", "#FootballTransfers"];
-  return [...new Set(tags)].slice(0, 8).join(" ");
+  const tags = [...[...new Set(clubs)].slice(0, 2), league ?? "#Football", "#TransferNews", "#TransferWindow"];
+  return [...new Set(tags)].slice(0, 5).join(" ");
 }
 
 function searchLine(stories: Story[]): string {
@@ -181,8 +181,9 @@ function fanOf(club: string | null): string {
 
 function question(s: Story): string {
   const f = s.fact;
-  if (f.stage === "collapsed") return `Send this to ${fanOf(f.from_club ?? f.to_club)}.`;
-  return `Send this to ${fanOf(f.to_club)}.`;
+  if (f.stage === "collapsed") return `Where should ${f.player_last_name} go next?\nSend this to ${fanOf(f.from_club ?? f.to_club)}.`;
+  if (f.stage === "rumour") return `Would you want ${f.player_last_name} at ${f.to_club}?\nSend this to ${fanOf(f.to_club)}.`;
+  return `Good move for ${f.to_club}?\nSend this to ${fanOf(f.to_club)}.`;
 }
 
 export function photoFirst<T>(items: T[], has: (t: T) => boolean): T[] {
@@ -222,6 +223,7 @@ export function roundupCaption(stories: Story[], now: Date): string {
     "",
     ...stories.map(line),
     "",
+    "Which one is the best business?",
     "Send this to a mate who follows the window.",
     FOLLOW,
     "",
@@ -293,6 +295,7 @@ export function recapCaption(stories: Story[], now: Date): string {
     "",
     ...stories.map(line),
     "",
+    "Which deal wins the day?",
     "Save this post and send it to a mate who follows the window.",
     FOLLOW,
     "",
