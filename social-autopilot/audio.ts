@@ -12,21 +12,17 @@ export interface Song {
 }
 
 export const SONGS: Song[] = [
-  { artist: "Fred again..", title: "Delilah" },
-  { artist: "Fisher", title: "Losing It" },
-  { artist: "Kenya Grace", title: "Strangers" },
-  { artist: "Avicii", title: "The Nights" },
-  { artist: "John Summit", title: "Where You Are" },
-  { artist: "Bicep", title: "Glue" },
-  { artist: "Peggy Gou", title: "(It Goes Like) Nanana" },
   { artist: "Hans Zimmer", title: "Time" },
-  { artist: "Fred again..", title: "Rumble" },
-  { artist: "Calvin Harris", title: "Miracle" },
+  { artist: "Arctic Monkeys", title: "505" },
+  { artist: "Rema", title: "Calm Down" },
+  { artist: "Aurora", title: "Runaway" },
+  { artist: "The Neighbourhood", title: "Sweater Weather" },
+  { artist: "Ludovico Einaudi", title: "Experience" },
+  { artist: "The Weeknd", title: "Blinding Lights" },
+  { artist: "Arctic Monkeys", title: "Do I Wanna Know?" },
+  { artist: "Tems", title: "Free Mind" },
   { artist: "The White Stripes", title: "Seven Nation Army" },
-  { artist: "Overmono", title: "Good Lies" },
-  { artist: "Martin Garrix", title: "Animals" },
-  { artist: "Swedish House Mafia", title: "Don't You Worry Child" },
-]
+];
 
 function norm(s: string): string {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
