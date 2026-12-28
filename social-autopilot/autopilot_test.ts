@@ -72,13 +72,14 @@ Deno.test("story is posted once per stage and roundup needs two moves", () => {
   assertEquals(roundupDue(state, now).length, 0);
 });
 
-Deno.test("roundup waits for the noon slot in Vienna", () => {
+Deno.test("roundup waits for the 13:00 slot in Vienna", () => {
   const state = emptyState();
   const early = new Date("2026-12-27T09:00:00Z");
   upsertStory(state, fact(), item, early);
   upsertStory(state, fact({ player_last_name: "Morel", to_club: "SV Donaufeld" }), item, early);
   assertEquals(roundupDue(state, early).length, 0);
-  assertEquals(roundupDue(state, new Date("2026-12-27T11:05:00Z")).length, 2);
+  assertEquals(roundupDue(state, new Date("2026-12-27T11:05:00Z")).length, 0);
+  assertEquals(roundupDue(state, new Date("2026-12-27T12:05:00Z")).length, 2);
 });
 
 Deno.test("template data and caption follow the house rules", () => {
@@ -92,8 +93,9 @@ Deno.test("template data and caption follow the house rules", () => {
   assertEquals(d.nach.kurz, "NOR");
   assertEquals(clubCode("Manchester United"), "MUN");
   const caption = roundupCaption([s], now);
-  assert(caption.startsWith("FC Nordhafen are in talks to sign Tomás Varga."));
-  assert(caption.endsWith("#TransferNews #FootballTransfers #PremierLeague #Nordhafen #SportingAlmada #Mixzone"));
+  assert(caption.startsWith("Tomás Varga to FC Nordhafen: talks underway with Sporting Almada."));
+  assert(caption.includes("\nFC Nordhafen transfer news · Sporting Almada transfer news\n"));
+  assert(caption.endsWith("#Nordhafen #SportingAlmada #PremierLeague #TransferNews #TransferWindow #FootballTransfers"));
   assert(caption.includes("Follow @mixedzone_football"));
   assertEquals(viennaStamp(new Date("2026-07-01T10:00:00Z")), "2026-07-01T12:00");
 });
@@ -156,10 +158,10 @@ Deno.test("big agreed moves get one feed post in daytime, then wait for the gap"
   assertEquals(breakingDue(state, new Date("2026-12-27T11:30:00Z")), null);
   assertEquals(breakingDue(state, new Date("2026-12-27T12:01:00Z"))?.fact.player_last_name, "Other");
   const cap = singleCaption(s);
-  assert(cap.startsWith("Agreed: Tomás Varga is set to join FC Nordhafen."));
+  assert(cap.startsWith("Agreed: Tomás Varga to FC Nordhafen from Sporting Almada.\nFC Nordhafen transfer news · Sporting Almada transfer news\n"));
   assert(cap.includes("Follow @mixedzone_football"));
   assert(!/here we go/i.test(cap));
-  assertEquals(hashtags([s]), "#TransferNews #FootballTransfers #PremierLeague #Nordhafen #SportingAlmada #Mixzone");
+  assertEquals(hashtags([s]), "#Nordhafen #SportingAlmada #PremierLeague #TransferNews #TransferWindow #FootballTransfers");
 });
 
 Deno.test("alte Meldungen werden nicht mehr gepostet", () => {
@@ -288,4 +290,30 @@ Deno.test("Foto-Suche nimmt nur die passende Fußballer-Seite und bricht sonst s
   assertEquals(calls.length, 2);
   const broken = photoFinder((() => Promise.reject(new Error("offline"))) as typeof fetch);
   assertEquals(await broken(fact()), null);
+});
+
+Deno.test("bekannte Vereine bekommen ihre üblichen Hashtags", async () => {
+  const { hashtags } = await import("./content.ts");
+  const s = upsertStory(emptyState(), fact({ to_club: "Real Madrid", from_club: "Arsenal", league: "LaLiga" }), item, new Date("2026-12-27T11:00:00Z"));
+  assertEquals(hashtags([s]), "#RealMadrid #Arsenal #LaLiga #TransferNews #TransferWindow #FootballTransfers");
+});
+
+Deno.test("Tagesrückblick ab 22 Uhr mit allen fixen Wechseln des Tages, einmal pro Tag", async () => {
+  const { recapDue } = await import("./plan.ts");
+  const { recapCaption } = await import("./content.ts");
+  const state = emptyState();
+  const morning = new Date("2026-12-28T09:00:00Z");
+  upsertStory(state, fact({ stage: "done", player_last_name: "Eins", to_club: "Chelsea", fee_millions: 40 }), item, morning);
+  upsertStory(state, fact({ stage: "rumour", player_last_name: "Zwei", to_club: "Lazio" }), item, morning);
+  upsertStory(state, fact({ stage: "done", player_last_name: "Alt", to_club: "Roma" }), item, new Date("2026-12-27T09:00:00Z"));
+  assertEquals(recapDue(state, new Date("2026-12-28T21:30:00Z")).length, 0);
+  upsertStory(state, fact({ stage: "confirmed", player_last_name: "Drei", to_club: "Inter", fee_millions: 70 }), item, morning);
+  assertEquals(recapDue(state, new Date("2026-12-28T20:30:00Z")).length, 0);
+  const due = recapDue(state, new Date("2026-12-28T21:30:00Z"));
+  assertEquals(due.map((s) => s.fact.player_last_name), ["Drei", "Eins"]);
+  state.posts.push({ at: "2026-12-28T21:31:00Z", format: "recap", keys: due.map((s) => s.key), mediaId: "m" });
+  assertEquals(recapDue(state, new Date("2026-12-28T22:00:00Z")).length, 0);
+  const cap = recapCaption(due, new Date("2026-12-28T21:30:00Z"));
+  assert(cap.startsWith("Done deals of the day, 28 December: 2 transfers agreed or official."));
+  assert(!/here we go/i.test(cap));
 });

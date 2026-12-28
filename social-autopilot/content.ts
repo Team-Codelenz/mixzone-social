@@ -89,8 +89,48 @@ export function templateData(story: Story, now: Date): Record<string, unknown> {
   };
 }
 
+const CLUB_TAG: Record<string, string> = {
+  "arsenal": "#Arsenal",
+  "chelsea": "#ChelseaFC",
+  "liverpool": "#LFC",
+  "manchester city": "#ManCity",
+  "manchester united": "#MUFC",
+  "tottenham hotspur": "#COYS",
+  "tottenham": "#COYS",
+  "newcastle united": "#NUFC",
+  "aston villa": "#AVFC",
+  "real madrid": "#RealMadrid",
+  "barcelona": "#FCBarcelona",
+  "fc barcelona": "#FCBarcelona",
+  "atletico madrid": "#AtleticoMadrid",
+  "bayern munich": "#FCBayern",
+  "fc bayern munich": "#FCBayern",
+  "bayern": "#FCBayern",
+  "borussia dortmund": "#BVB",
+  "bayer leverkusen": "#Bayer04",
+  "paris saint germain": "#PSG",
+  "psg": "#PSG",
+  "juventus": "#Juventus",
+  "inter milan": "#Inter",
+  "inter": "#Inter",
+  "ac milan": "#ACMilan",
+  "milan": "#ACMilan",
+  "napoli": "#Napoli",
+  "as roma": "#ASRoma",
+  "roma": "#ASRoma",
+  "al nassr": "#AlNassr",
+  "al hilal": "#AlHilal",
+  "al ittihad": "#AlIttihad",
+};
+
+function clubKey(name: string): string {
+  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+}
+
 function clubTag(name: string | null): string | null {
   if (!name) return null;
+  const known = CLUB_TAG[clubKey(name)];
+  if (known) return known;
   const words = name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -104,8 +144,13 @@ function clubTag(name: string | null): string | null {
 export function hashtags(stories: Story[]): string {
   const league = stories.map((s) => LEAGUE_TAG[(s.fact.league ?? "").toLowerCase()]).find(Boolean);
   const clubs = stories.flatMap((s) => [clubTag(s.fact.to_club), clubTag(s.fact.from_club)]).filter((t): t is string => !!t);
-  const tags = ["#TransferNews", "#FootballTransfers", league ?? "#Football", ...clubs, "#Mixzone"];
+  const tags = [...[...new Set(clubs)].slice(0, 4), league ?? "#Football", "#TransferNews", "#TransferWindow", "#FootballTransfers"];
   return [...new Set(tags)].slice(0, 8).join(" ");
+}
+
+function searchLine(stories: Story[]): string {
+  const clubs = [...new Set(stories.flatMap((s) => [s.fact.to_club, s.fact.from_club]).filter((c): c is string => !!c))].slice(0, 4);
+  return clubs.map((c) => `${c} transfer news`).join(" · ");
 }
 
 function fullName(f: TransferFact): string {
@@ -121,11 +166,12 @@ function line(s: Story): string {
 function hook(s: Story): string {
   const f = s.fact;
   const name = fullName(f);
-  if (f.stage === "confirmed") return `Official: ${name} joins ${f.to_club}.`;
-  if (f.stage === "done") return `Agreed: ${name} is set to join ${f.to_club}.`;
-  if (f.stage === "negotiation") return `${f.to_club} are in talks to sign ${name}.`;
+  const from = f.from_club ? ` from ${f.from_club}` : "";
+  if (f.stage === "confirmed") return `Official: ${name} joins ${f.to_club}${from}.`;
+  if (f.stage === "done") return `Agreed: ${name} to ${f.to_club}${from}.`;
+  if (f.stage === "negotiation") return `${name} to ${f.to_club}: talks underway${f.from_club ? ` with ${f.from_club}` : ""}.`;
   if (f.stage === "collapsed") return `${name} to ${f.to_club} is off.`;
-  return `Rumour: ${name} to ${f.to_club}? Here is what is reported.`;
+  return `${name} to ${f.to_club}? Rumour reported by ${s.source}.`;
 }
 
 function question(s: Story): string {
@@ -141,6 +187,7 @@ export function singleCaption(s: Story): string {
   const fee = f.is_loan ? "Loan deal." : f.fee_millions ? `Reported fee: €${f.fee_millions}m.` : "";
   return [
     hook(s),
+    searchLine([s]),
     "",
     [f.summary, fee].filter(Boolean).join(" "),
     `Reported by ${s.source}. Summary by Mixzone.`,
@@ -156,9 +203,11 @@ export function roundupCaption(stories: Story[], now: Date): string {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", hour: "2-digit", hourCycle: "h23" }).format(now));
   const top = stories[0];
   const more = stories.length - 1;
-  const head = `${hook(top).replace(/ Here is what is reported\.$/, "")}${more > 0 ? ` Plus ${more} more ${more === 1 ? "move" : "moves"} ${hour < 16 ? "this morning" : "today"}.` : ""}`;
+  const head = `${hook(top)}${more > 0 ? ` Plus ${more} more ${more === 1 ? "move" : "moves"} ${hour < 16 ? "this morning" : "today"}.` : ""}`;
   return [
     head,
+    searchLine(stories),
+    "",
     "Swipe through, every move laid out plainly.",
     "",
     ...stories.map(line),
@@ -224,4 +273,32 @@ export function withCredits(caption: string, photos: (Photo | null)[]): string {
   const last = rows.length - 1;
   if (rows[last].startsWith("#")) return [...rows.slice(0, last), ...lines, "", rows[last]].join("\n");
   return [caption, "", ...lines].join("\n");
+}
+
+export function recapCaption(stories: Story[], now: Date): string {
+  const datum = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", day: "numeric", month: "long" }).format(now);
+  return [
+    `Done deals of the day, ${datum}: ${stories.length} transfers agreed or official.`,
+    searchLine(stories),
+    "",
+    ...stories.map(line),
+    "",
+    "Save this post to keep track of the window. Which deal wins the day?",
+    FOLLOW,
+    "",
+    hashtags(stories),
+  ].join("\n");
+}
+
+export function recapCoverData(stories: Story[], now: Date): Record<string, unknown> {
+  const datum = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", day: "numeric", month: "short" }).format(now);
+  return {
+    lang: "en",
+    datum,
+    zeile1: "Done deals",
+    zeile2: "of the day.",
+    unterzeile: `${stories.length} ${stories.length === 1 ? "transfer" : "transfers"} agreed or official today.`,
+    wisch: "Swipe for every deal",
+    moves: stories.map((s) => ({ name: fullName(s.fact), nach: s.fact.to_club, stufe: STUFE[s.fact.stage] })),
+  };
 }

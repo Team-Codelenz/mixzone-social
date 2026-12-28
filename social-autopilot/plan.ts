@@ -16,7 +16,7 @@ export interface Story {
 
 export interface PostLog {
   at: string;
-  format: "story" | "carousel" | "reel" | "feed";
+  format: "story" | "carousel" | "reel" | "feed" | "recap";
   keys: string[];
   mediaId: string;
 }
@@ -41,6 +41,9 @@ export interface Limits {
   feedGapMinutes: number;
   feedHours: [number, number];
   breakingFee: number;
+  recapHour: number;
+  minRecap: number;
+  maxRecap: number;
 }
 
 export const MAX_ITEM_AGE_HOURS = 6;
@@ -56,7 +59,7 @@ export const LIMITS: Limits = {
   storiesPerDay: 8,
   carouselsPerDay: 2,
   storiesPerRun: 2,
-  roundupHours: [12, 19],
+  roundupHours: [13, 21],
   minRoundup: 2,
   maxRoundup: 6,
   reelHour: 18,
@@ -66,6 +69,9 @@ export const LIMITS: Limits = {
   feedGapMinutes: 60,
   feedHours: [8, 23],
   breakingFee: 0,
+  recapHour: 22,
+  minRecap: 2,
+  maxRecap: 6,
 };
 
 export const STAGE_RANK: Record<Stage, number> = { rumour: 1, negotiation: 2, done: 3, confirmed: 4, collapsed: 5 };
@@ -177,6 +183,17 @@ export function breakingDue(state: State, now: Date, limits: Limits = LIMITS): S
   return Object.values(state.stories)
     .filter((s) => s.feedPostedStage !== s.fact.stage && !s.inRoundup && isBreaking(s, limits) && new Date(s.seenAt).getTime() >= cutoff)
     .sort((a, b) => STAGE_RANK[b.fact.stage] - STAGE_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))[0] ?? null;
+}
+
+export function recapDue(state: State, now: Date, limits: Limits = LIMITS): Story[] {
+  const { day, hour } = viennaParts(now);
+  if (hour < limits.recapHour) return [];
+  if (postsToday(state, "recap", now) >= 1) return [];
+  const pool = Object.values(state.stories)
+    .filter((s) => (s.fact.stage === "done" || s.fact.stage === "confirmed") && viennaParts(new Date(s.seenAt)).day === day)
+    .sort((a, b) => STAGE_RANK[b.fact.stage] - STAGE_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))
+    .slice(0, limits.maxRecap);
+  return pool.length >= limits.minRecap ? pool : [];
 }
 
 export function reelDue(state: State, now: Date, limits: Limits = LIMITS): Story[] {
