@@ -396,11 +396,19 @@ Deno.test("Musik: Stimmung wechselt wöchentlich, schon genutzte Songs werden ü
   assertEquals(chooseTrack(tracks, ["1", "2"]), null);
   assertEquals(parseTracks({ audio: [{ audio_id: "7", title: "Energy", display_artist: "Q" }] }), [{ id: "7", title: "Energy", artist: "Q" }]);
   const asked: (string | null)[] = [];
+  const now = new Date("2027-01-10T12:00:00Z");
+  const { songOrder, matchSong } = await import("./audio.ts");
+  const [s1, s2] = songOrder(now);
   const t = await pickTrack((q) => {
     asked.push(q);
-    return Promise.resolve({ status: 200, tracks: asked.length === 1 ? tracks : [{ id: "9", title: "C", artist: "Z" }], raw: "" });
-  }, new Date("2027-01-10T12:00:00Z"), ["1", "2"]);
+    if (asked.length === 1) return Promise.resolve({ status: 200, tracks: [{ id: "c", title: `${s1.title} (Cover)`, artist: "Someone" }], raw: "" });
+    return Promise.resolve({ status: 200, tracks: [{ id: "k", title: `${s2.title} (Karaoke)`, artist: s2.artist }, { id: "9", title: s2.title, artist: s2.artist }], raw: "" });
+  }, now, []);
   assertEquals(t?.id, "9");
-  assert(asked.every((q) => q !== null && MOODS.includes(q)));
+  assertEquals(asked, [`${s1.artist} ${s1.title}`, `${s2.artist} ${s2.title}`]);
+  assertEquals(matchSong([{ id: "1", title: "Seven Nation Army", artist: "The White Stripes" }], { artist: "The White Stripes", title: "Seven Nation Army" })?.id, "1");
+  assertEquals(matchSong([{ id: "1", title: "Seven Nation Army", artist: "Glitch Mob" }], { artist: "The White Stripes", title: "Seven Nation Army" }), null);
+  const fallback = await pickTrack((q) => Promise.resolve({ status: 200, tracks: MOODS.includes(q ?? "") ? [{ id: "m", title: "Energy", artist: "X" }] : [], raw: "" }), now, []);
+  assertEquals(fallback?.id, "m");
   assertEquals(await pickTrack(() => Promise.resolve({ status: 400, tracks: [], raw: "err" }), new Date(), []), null);
 });
