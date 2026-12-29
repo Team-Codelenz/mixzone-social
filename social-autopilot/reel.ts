@@ -119,3 +119,18 @@ export async function renderReel(
     await page.close();
   }
 }
+
+export function coverArgs(color: string): string[] {
+  const c = /^#[0-9a-fA-F]{6}$/.test(color) ? `0x${color.slice(1)}` : "0x14185A";
+  return ["-loglevel", "error", "-f", "image2pipe", "-i", "-", "-vf", `pad=1080:1920:0:285:color=${c}`, "-frames:v", "1", "-q:v", "2", "-f", "image2", "-c:v", "mjpeg", "pipe:1"];
+}
+
+export async function reelCover(plakat: Uint8Array, color: string, ffmpeg = Deno.env.get("FFMPEG_PATH") ?? "ffmpeg"): Promise<Uint8Array> {
+  const proc = new Deno.Command(ffmpeg, { args: coverArgs(color), stdin: "piped", stdout: "piped", stderr: "piped" }).spawn();
+  const w = proc.stdin.getWriter();
+  await w.write(plakat);
+  await w.close();
+  const { code, stdout, stderr } = await proc.output();
+  if (code !== 0) throw new Error(`cover ffmpeg ${code}: ${new TextDecoder().decode(stderr).slice(0, 300)}`);
+  return stdout;
+}

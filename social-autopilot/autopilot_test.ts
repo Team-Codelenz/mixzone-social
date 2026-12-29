@@ -454,3 +454,26 @@ Deno.test("Wappen: Herrenteam statt Frauen- oder Jugendteam, sonst nichts", asyn
   assertEquals(s.crests, { from: "h.png", to: null });
   assertEquals(calls, 2);
 });
+
+Deno.test("Tagesplan: bis zu 4 Reels in festen Zeitfenstern, ein Tages-Karussell um 21 Uhr mit allen Wechseln des Tages", async () => {
+  const { reelSlotDue, dailyDue } = await import("./plan.ts");
+  const { coverArgs } = await import("./reel.ts");
+  const state = emptyState();
+  const base = fact();
+  const morning = new Date("2026-12-27T09:30:00Z");
+  upsertStory(state, base, item, morning);
+  assertEquals(reelSlotDue(state, new Date("2026-12-27T08:30:00Z")).length, 0);
+  const first = reelSlotDue(state, morning);
+  assertEquals(first.length, 1);
+  for (const s of first) s.inReel = true;
+  state.posts.push({ at: morning.toISOString(), format: "reel", keys: first.map((s) => s.key), mediaId: "r1" });
+  upsertStory(state, { ...base, player_last_name: "Other", to_club: "Lazio" }, item, new Date("2026-12-27T09:00:00Z"));
+  assertEquals(reelSlotDue(state, new Date("2026-12-27T10:30:00Z")).length, 0);
+  assertEquals(reelSlotDue(state, new Date("2026-12-27T12:10:00Z")).length, 1);
+  assertEquals(dailyDue(state, new Date("2026-12-27T18:00:00Z")).length, 0);
+  assertEquals(dailyDue(state, new Date("2026-12-27T20:10:00Z")).length, 2);
+  state.posts.push({ at: "2026-12-27T20:10:00Z", format: "daily", keys: [], mediaId: "d" });
+  assertEquals(dailyDue(state, new Date("2026-12-27T21:10:00Z")).length, 0);
+  assert(coverArgs("#1C3F8C").includes("pad=1080:1920:0:285:color=0x1C3F8C"));
+  assert(coverArgs("rot").includes("pad=1080:1920:0:285:color=0x14185A"));
+});

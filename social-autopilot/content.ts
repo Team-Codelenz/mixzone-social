@@ -244,6 +244,37 @@ export function coverData(stories: Story[], now: Date): Record<string, unknown> 
   };
 }
 
+export function dailyCoverData(stories: Story[], now: Date): Record<string, unknown> {
+  const datum = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", day: "numeric", month: "short" }).format(now);
+  return {
+    lang: "en",
+    datum,
+    zeile1: "Today's",
+    zeile2: "transfer news.",
+    unterzeile: `${stories.length} moves today: rumours, talks and done deals.`,
+    wisch: "Swipe for every move",
+    moves: stories.map((s) => ({ name: fullName(s.fact), nach: s.fact.to_club, stufe: STUFE[s.fact.stage] })),
+  };
+}
+
+export function dailyCaption(stories: Story[], now: Date): string {
+  const datum = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", day: "numeric", month: "long" }).format(now);
+  return [
+    `Today's transfer news, ${datum}: ${hook(stories[0])}${stories.length > 1 ? ` Plus ${stories.length - 1} more.` : ""}`,
+    searchLine(stories),
+    "",
+    "Every rumour, every round of talks and every done deal of the day, laid out plainly.",
+    "",
+    ...stories.map(line),
+    "",
+    "Which move is the biggest of the day?",
+    "Send this to a mate who follows the window.",
+    FOLLOW,
+    "",
+    hashtags(stories),
+  ].join("\n");
+}
+
 export function followData(): Record<string, unknown> {
   return {
     lang: "en",

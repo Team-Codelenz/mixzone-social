@@ -3,11 +3,11 @@ import { renderJob } from "../services/render-post/render.ts";
 import { instagramPublisher, type InstagramPublisher, mockInstagramPublisher } from "../supabase/functions/_shared/instagram_client.ts";
 import { fetchFeeds, fetchInstagramJournalists, looksLikeTransfer } from "./rss.ts";
 import { fetchArticle } from "./article.ts";
-import { musicFiles, pickMusic, renderReel } from "./reel.ts";
+import { reelCover, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
-import { breakingDue, emptyState, isFresh, LIMITS, newItems, prune, recapDue, reelDue, roundupDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
-import { coverData, followData, photoFirst, recapCaption, recapCoverData, reelCaption, reelData, roundupCaption, singleCaption, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
-import { type Photo, photoFinder } from "./photo.ts";
+import { dailyDue, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
+import { dailyCaption, dailyCoverData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
+import type { Photo } from "./photo.ts";
 import { artistRegion, audioSearch, trending } from "./audio.ts";
 import { attachCrests, crestFinder } from "./crest.ts";
 import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
@@ -21,6 +21,7 @@ const here = new URL(".", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$
 const templatesDir = env("MIXZONE_TEMPLATES_DIR") ?? `${here}../social-templates`;
 const chrome = env("CHROME_PATH") ?? "google-chrome";
 const maxExtract = Number(env("MIXZONE_MAX_EXTRACT") ?? "12");
+const REEL_AUDIO = "523966117385305";
 
 async function loadState(statePath: string): Promise<State> {
   try {
@@ -167,29 +168,19 @@ async function run() {
 
   const stories = storiesToPost(state, now);
   const force = env("MIXZONE_FORCE_ROUNDUP") === "1";
-  const breaking = breakingDue(state, now, force ? { ...LIMITS, feedHours: [0, 24] } : LIMITS);
-  const pool = roundupDue(state, now, force ? { ...LIMITS, roundupHours: [0] } : LIMITS).filter((s) => s !== breaking);
-  const roundup = pool.length >= LIMITS.minRoundup ? pool : [];
-  const reel = env("MIXZONE_REEL") !== "1"
-    ? []
-    : reelDue(state, now, force ? { ...LIMITS, reelHour: 0 } : LIMITS);
-  const recap = recapDue(state, now, force ? { ...LIMITS, recapHour: 0 } : LIMITS);
+  const reel = reelSlotDue(state, now, force ? { ...LIMITS, reelHours: [0] } : LIMITS);
+  const daily = dailyDue(state, now, force ? { ...LIMITS, dailyHour: 0 } : LIMITS);
   const windowRecap = windowDue(state, now);
   const weekly = weeklyDue(state, now, force ? 0 : 9);
-  if (stories.length === 0 && roundup.length === 0 && reel.length === 0 && recap.length === 0 && weekly.length === 0 && !windowRecap && !breaking) {
+  if (stories.length === 0 && reel.length === 0 && daily.length === 0 && weekly.length === 0 && !windowRecap) {
     await saveState(statePath, state);
     console.log("nothing to post");
     return;
   }
 
-  await attachCrests(state, [...stories, ...roundup, ...reel, ...recap, ...weekly, ...(breaking ? [breaking] : []), ...(windowRecap?.deals ?? [])], crestFinder());
+  await attachCrests(state, [...stories, ...reel, ...daily, ...weekly, ...(windowRecap?.deals ?? [])], crestFinder());
   const stamp = now.toISOString().replace(/[:.]/g, "-");
-  const findPhoto = photoFinder();
-  const plakat = async (s: Story): Promise<[Record<string, unknown>, Photo | null]> => {
-    const photo = await findPhoto(s.fact);
-    const data = templateData(s, now);
-    return [photo ? { ...data, foto: { url: photo.url, credit: photo.credit } } : data, photo];
-  };
+  const plakat = (s: Story): Promise<[Record<string, unknown>, Photo | null]> => Promise.resolve([templateData(s, now), null]);
   const browser = await Browser.launch(chrome);
   try {
     for (const s of stories) {
@@ -202,43 +193,6 @@ async function run() {
         console.log("story posted", s.key, mediaId);
       } catch (error) {
         console.error("story failed", s.key, String(error));
-      }
-    }
-    if (breaking) {
-      try {
-        const [data, photo] = await plakat(breaking);
-        const img = await render(browser, "transfer-plakat-feed.html", "feed", data);
-        const url = await d.host.upload(`${stamp}/feed-${slug(breaking)}.jpg`, img);
-        const mediaId = await d.ig.publish("feed", [url], withCredits(singleCaption(breaking), [photo]));
-        breaking.feedPostedStage = breaking.fact.stage;
-        state.posts.push({ at: new Date().toISOString(), format: "feed", keys: [breaking.key], mediaId });
-        console.log("feed posted", breaking.key, mediaId);
-      } catch (error) {
-        console.error("feed failed", breaking.key, String(error));
-      }
-    }
-    if (roundup.length) {
-      try {
-        const urls: string[] = [];
-        const prepared: [Story, Record<string, unknown>, Photo | null][] = [];
-        for (const s of roundup) prepared.push([s, ...(await plakat(s))]);
-        const ordered = photoFirst(prepared, (p) => p[2] !== null);
-        roundup.splice(0, roundup.length, ...ordered.map((p) => p[0]));
-        const cover = await render(browser, "titel-feed.html", "feed", coverData(roundup, now));
-        urls.push(await d.host.upload(`${stamp}/roundup-0-cover.jpg`, cover));
-        const photos = ordered.map((p) => p[2]);
-        for (const [i, [s, data]] of ordered.entries()) {
-          const img = await render(browser, "transfer-plakat-feed.html", "feed", data);
-          urls.push(await d.host.upload(`${stamp}/roundup-${i + 1}-${slug(s)}.jpg`, img));
-        }
-        const end = await render(browser, "folgen-feed.html", "feed", followData());
-        urls.push(await d.host.upload(`${stamp}/roundup-9-follow.jpg`, end));
-        const mediaId = await d.ig.publish("carousel", urls, withCredits(roundupCaption(roundup, now), photos));
-        for (const s of roundup) s.inRoundup = true;
-        state.posts.push({ at: new Date().toISOString(), format: "carousel", keys: roundup.map((s) => s.key), mediaId });
-        console.log("carousel posted", mediaId, roundup.length);
-      } catch (error) {
-        console.error("carousel failed", String(error));
       }
     }
     if (windowRecap) {
@@ -263,27 +217,23 @@ async function run() {
         console.error("window failed", String(error));
       }
     }
-    if (recap.length) {
+    if (daily.length) {
       try {
         const urls: string[] = [];
-        const prepared: [Story, Record<string, unknown>, Photo | null][] = [];
-        for (const s of recap) prepared.push([s, ...(await plakat(s))]);
-        const ordered = photoFirst(prepared, (p) => p[2] !== null);
-        recap.splice(0, recap.length, ...ordered.map((p) => p[0]));
-        const cover = await render(browser, "titel-feed.html", "feed", recapCoverData(recap, now));
-        urls.push(await d.host.upload(`${stamp}/recap-0-cover.jpg`, cover));
-        const photos = ordered.map((p) => p[2]);
-        for (const [i, [s, data]] of ordered.entries()) {
-          const img = await render(browser, "transfer-plakat-feed.html", "feed", data);
-          urls.push(await d.host.upload(`${stamp}/recap-${i + 1}-${slug(s)}.jpg`, img));
+        const cover = await render(browser, "titel-feed.html", "feed", dailyCoverData(daily, now));
+        urls.push(await d.host.upload(`${stamp}/daily-0-cover.jpg`, cover));
+        for (const [i, s] of daily.entries()) {
+          const img = await render(browser, "transfer-plakat-feed.html", "feed", templateData(s, now));
+          urls.push(await d.host.upload(`${stamp}/daily-${i + 1}-${slug(s)}.jpg`, img));
         }
         const end = await render(browser, "folgen-feed.html", "feed", followData());
-        urls.push(await d.host.upload(`${stamp}/recap-9-follow.jpg`, end));
-        const mediaId = await d.ig.publish("carousel", urls, withCredits(recapCaption(recap, now), photos));
-        state.posts.push({ at: new Date().toISOString(), format: "recap", keys: recap.map((s) => s.key), mediaId });
-        console.log("recap posted", mediaId, recap.length);
+        urls.push(await d.host.upload(`${stamp}/daily-9-follow.jpg`, end));
+        const mediaId = await d.ig.publish("carousel", urls, dailyCaption(daily, now));
+        for (const s of daily) s.inDaily = true;
+        state.posts.push({ at: new Date().toISOString(), format: "daily", keys: daily.map((s) => s.key), mediaId });
+        console.log("daily posted", mediaId, daily.length);
       } catch (error) {
-        console.error("recap failed", String(error));
+        console.error("daily failed", String(error));
       }
     }
     if (weekly.length) {
@@ -307,14 +257,23 @@ async function run() {
       try {
         const out = `${here}out/reel-${stamp}.mp4`;
         await Deno.mkdir(`${here}out`, { recursive: true });
-        const music = pickMusic(await musicFiles(`${here}music`), now);
-        const r = await renderReel(browser, templatesDir, reelData(reel, now), out, music);
+        const r = await renderReel(browser, templatesDir, reelData(reel, now), out, null);
         if (r.problems.length) throw new Error(`reel problems: ${r.problems.join(", ")}`);
         const url = await d.host.upload(`${stamp}/reel.mp4`, r.video, "video/mp4");
-        const mediaId = await d.ig.publish("reel", [url], reelCaption(reel));
+        const top = templateData(reel[0], now);
+        const plate = await render(browser, "transfer-plakat-feed.html", "feed", top);
+        const coverUrl = await d.host.upload(`${stamp}/reel-cover.jpg`, await reelCover(plate, String((top.nach as { farbe?: string }).farbe ?? "")));
+        const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIO;
+        let mediaId: string;
+        try {
+          mediaId = await d.ig.publish("reel", [url], reelCaption(reel), audio, coverUrl);
+        } catch (error) {
+          console.error("reel with music failed, posting without music", String(error).slice(0, 300));
+          mediaId = await d.ig.publish("reel", [url], reelCaption(reel), undefined, coverUrl);
+        }
         for (const s of reel) s.inReel = true;
         state.posts.push({ at: new Date().toISOString(), format: "reel", keys: reel.map((s) => s.key), mediaId });
-        console.log("reel posted", mediaId, reel.length, `${r.seconds.toFixed(1)}s`, music ? `music ${music.split("/").pop()}` : "no music");
+        console.log("reel posted", mediaId, reel.length, `${r.seconds.toFixed(1)}s`, `audio ${audio}`);
       } catch (error) {
         console.error("reel failed", String(error));
       }

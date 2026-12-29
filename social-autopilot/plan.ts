@@ -10,6 +10,7 @@ export interface Story {
   storyPostedStage: Stage | null;
   inRoundup: boolean;
   inReel?: boolean;
+  inDaily?: boolean;
   feedPostedStage?: Stage | null;
   published?: string;
   crests?: { from?: string | null; to?: string | null };
@@ -17,7 +18,7 @@ export interface Story {
 
 export interface PostLog {
   at: string;
-  format: "story" | "carousel" | "reel" | "feed" | "recap" | "window" | "weekly";
+  format: "story" | "carousel" | "reel" | "feed" | "recap" | "window" | "weekly" | "daily";
   keys: string[];
   mediaId: string;
 }
@@ -41,6 +42,10 @@ export interface Limits {
   minRoundup: number;
   maxRoundup: number;
   reelHour: number;
+  reelHours: number[];
+  dailyHour: number;
+  minDaily: number;
+  maxDaily: number;
   minReel: number;
   maxReel: number;
   feedPerDay: number;
@@ -69,6 +74,10 @@ export const LIMITS: Limits = {
   minRoundup: 2,
   maxRoundup: 8,
   reelHour: 18,
+  reelHours: [10, 13, 17, 20],
+  dailyHour: 21,
+  minDaily: 2,
+  maxDaily: 8,
   minReel: 2,
   maxReel: 4,
   feedPerDay: 3,
@@ -215,6 +224,35 @@ export function reelDue(state: State, now: Date, limits: Limits = LIMITS): Story
   return pool.length >= limits.minReel ? pool : [];
 }
 
+export function reelSlotDue(state: State, now: Date, limits: Limits = LIMITS, size = 3): Story[] {
+  const { day, hour } = viennaParts(now);
+  const slot = [...limits.reelHours].reverse().find((h) => hour >= h);
+  if (slot === undefined) return [];
+  if (postsToday(state, "reel", now) >= limits.reelHours.length) return [];
+  const doneInSlot = state.posts.some((p) => {
+    if (p.format !== "reel") return false;
+    const v = viennaParts(new Date(p.at));
+    return v.day === day && v.hour >= slot;
+  });
+  if (doneInSlot) return [];
+  const cutoff = now.getTime() - 24 * 3600_000;
+  return Object.values(state.stories)
+    .filter((s) => !s.inReel && s.fact.stage !== "collapsed" && new Date(s.seenAt).getTime() >= cutoff)
+    .sort((a, b) => STAGE_RANK[b.fact.stage] - STAGE_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))
+    .slice(0, size);
+}
+
+export function dailyDue(state: State, now: Date, limits: Limits = LIMITS): Story[] {
+  const { day, hour } = viennaParts(now);
+  if (hour < limits.dailyHour) return [];
+  if (postsToday(state, "daily", now) >= 1) return [];
+  const pool = Object.values(state.stories)
+    .filter((s) => viennaParts(new Date(s.seenAt)).day === day)
+    .sort((a, b) => HOOK_RANK[b.fact.stage] - HOOK_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))
+    .slice(0, limits.maxDaily);
+  return pool.length >= limits.minDaily ? pool : [];
+}
+
 export interface TransferWindow {
   name: string;
   start: string;
@@ -284,6 +322,7 @@ export function prune(state: State, now: Date): void {
     st.feedPostedStage = st.fact.stage;
     st.inRoundup = true;
     st.inReel = true;
+    st.inDaily = true;
   }
   state.posts = state.posts.filter((p) => new Date(p.at).getTime() >= now.getTime() - 30 * 86400_000);
 }
