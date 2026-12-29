@@ -95,6 +95,10 @@ async function check() {
     const search = audioSearch({ accessToken: token, igUserId: igUser, graphVersion: version });
     const tracks = await trending(search);
     console.log("check audio trending:", tracks.length, tracks.filter((t) => artistRegion(t)).map((t) => `${t.title} / ${t.artist}`).join(" | "));
+    for (const q of (env("MIXZONE_AUDIO_QUERIES") ?? "").split(",").map((x) => x.trim()).filter(Boolean)) {
+      const r = await search(q);
+      console.log(`check audio library "${q}":`, r.status, r.tracks.slice(0, 12).map((t) => `${t.title} / ${t.artist} / ${t.id} / ${t.link ?? "-"}`).join(" | "));
+    }
   } else console.log("check meta: missing");
   const sbUrl = env("SUPABASE_URL");
   const sbKey = env("SUPABASE_SERVICE_ROLE_KEY");
