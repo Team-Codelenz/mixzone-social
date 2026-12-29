@@ -18,7 +18,7 @@ export interface Story {
 
 export interface PostLog {
   at: string;
-  format: "story" | "carousel" | "reel" | "feed" | "recap" | "window" | "weekly" | "daily";
+  format: "story" | "carousel" | "reel" | "feed" | "recap" | "window" | "weekly" | "daily" | "countdown";
   keys: string[];
   mediaId: string;
 }
@@ -290,6 +290,36 @@ export function windowDue(state: State, now: Date, windows: TransferWindow[] = W
       .sort((a, b) => (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))
       .slice(0, size);
     return deals.length >= 3 ? { window: w, deals } : null;
+  }
+  return null;
+}
+
+export interface Countdown {
+  window: TransferWindow;
+  days: number;
+  moves: Story[];
+  clubs: [string, number][];
+}
+
+export function countdownDue(state: State, now: Date, windows: TransferWindow[] = WINDOWS, hour = 12, lead = 5, size = 4): Countdown | null {
+  const v = viennaParts(now);
+  if (v.hour < hour) return null;
+  if (state.posts.some((p) => p.format === "countdown" && viennaParts(new Date(p.at)).day === v.day)) return null;
+  for (const w of windows) {
+    const days = Math.round((new Date(`${w.start}T12:00:00Z`).getTime() - new Date(`${v.day}T12:00:00Z`).getTime()) / 86400_000);
+    if (days < 1 || days > lead) continue;
+    const from = now.getTime() - 7 * 86400_000;
+    const open = Object.values(state.stories).filter((s) => (s.fact.stage === "rumour" || s.fact.stage === "negotiation") && s.fact.to_club && new Date(s.seenAt).getTime() >= from);
+    const count = new Map<string, number>();
+    for (const s of open) count.set(s.fact.to_club!, (count.get(s.fact.to_club!) ?? 0) + 1);
+    const clubs = [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const moves: Story[] = [];
+    for (const [club] of clubs) {
+      const best = open.filter((s) => s.fact.to_club === club).sort((a, b) => HOOK_RANK[b.fact.stage] - HOOK_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0) || b.seenAt.localeCompare(a.seenAt))[0];
+      moves.push(best);
+      if (moves.length >= size) break;
+    }
+    return moves.length >= 2 ? { window: w, days, moves, clubs: clubs.slice(0, 5) } : null;
   }
   return null;
 }

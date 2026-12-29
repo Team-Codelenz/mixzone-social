@@ -5,8 +5,8 @@ import { fetchFeeds, fetchInstagramJournalists, looksLikeTransfer } from "./rss.
 import { fetchArticle } from "./article.ts";
 import { reelCover, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
-import { dailyDue, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
-import { dailyCaption, dailyCoverData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
+import { countdownDue, dailyDue, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
+import { countdownCaption, countdownReelData, dailyCaption, dailyCoverData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import type { Photo } from "./photo.ts";
 import { artistRegion, audioSearch, trending } from "./audio.ts";
 import { attachCrests, crestFinder } from "./crest.ts";
@@ -171,14 +171,15 @@ async function run() {
   const reel = reelSlotDue(state, now, force ? { ...LIMITS, reelHours: [0] } : LIMITS);
   const daily = dailyDue(state, now, force ? { ...LIMITS, dailyHour: 0 } : LIMITS);
   const windowRecap = windowDue(state, now);
+  const countdown = countdownDue(state, now, undefined, force ? 0 : 12);
   const weekly = weeklyDue(state, now, force ? 0 : 9);
-  if (stories.length === 0 && reel.length === 0 && daily.length === 0 && weekly.length === 0 && !windowRecap) {
+  if (stories.length === 0 && reel.length === 0 && daily.length === 0 && weekly.length === 0 && !windowRecap && !countdown) {
     await saveState(statePath, state);
     console.log("nothing to post");
     return;
   }
 
-  await attachCrests(state, [...stories, ...reel, ...daily, ...weekly, ...(windowRecap?.deals ?? [])], crestFinder());
+  await attachCrests(state, [...stories, ...reel, ...daily, ...weekly, ...(windowRecap?.deals ?? []), ...(countdown?.moves ?? [])], crestFinder());
   const stamp = now.toISOString().replace(/[:.]/g, "-");
   const plakat = (s: Story): Promise<[Record<string, unknown>, Photo | null]> => Promise.resolve([templateData(s, now), null]);
   const browser = await Browser.launch(chrome);
@@ -253,27 +254,38 @@ async function run() {
         console.error("weekly failed", String(error));
       }
     }
+    const postReel = async (stories: Story[], data: Record<string, unknown>, caption: string, name: string): Promise<string> => {
+      const out = `${here}out/${name}-${stamp}.mp4`;
+      await Deno.mkdir(`${here}out`, { recursive: true });
+      const r = await renderReel(browser, templatesDir, data, out, null);
+      if (r.problems.length) throw new Error(`${name} problems: ${r.problems.join(", ")}`);
+      const url = await d.host.upload(`${stamp}/${name}.mp4`, r.video, "video/mp4");
+      const top = templateData(stories[0], now);
+      const plate = await render(browser, "transfer-plakat-feed.html", "feed", top);
+      const coverUrl = await d.host.upload(`${stamp}/${name}-cover.jpg`, await reelCover(plate, String((top.nach as { farbe?: string }).farbe ?? "")));
+      const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIO;
+      try {
+        return await d.ig.publish("reel", [url], caption, audio, coverUrl);
+      } catch (error) {
+        console.error(`${name} with music failed, posting without music`, String(error).slice(0, 300));
+        return await d.ig.publish("reel", [url], caption, undefined, coverUrl);
+      }
+    };
+    if (countdown) {
+      try {
+        const mediaId = await postReel(countdown.moves, countdownReelData(countdown, now), countdownCaption(countdown), "countdown");
+        state.posts.push({ at: new Date().toISOString(), format: "countdown", keys: countdown.moves.map((s) => s.key), mediaId });
+        console.log("countdown posted", mediaId, countdown.days, countdown.moves.length);
+      } catch (error) {
+        console.error("countdown failed", String(error));
+      }
+    }
     if (reel.length) {
       try {
-        const out = `${here}out/reel-${stamp}.mp4`;
-        await Deno.mkdir(`${here}out`, { recursive: true });
-        const r = await renderReel(browser, templatesDir, reelData(reel, now), out, null);
-        if (r.problems.length) throw new Error(`reel problems: ${r.problems.join(", ")}`);
-        const url = await d.host.upload(`${stamp}/reel.mp4`, r.video, "video/mp4");
-        const top = templateData(reel[0], now);
-        const plate = await render(browser, "transfer-plakat-feed.html", "feed", top);
-        const coverUrl = await d.host.upload(`${stamp}/reel-cover.jpg`, await reelCover(plate, String((top.nach as { farbe?: string }).farbe ?? "")));
-        const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIO;
-        let mediaId: string;
-        try {
-          mediaId = await d.ig.publish("reel", [url], reelCaption(reel), audio, coverUrl);
-        } catch (error) {
-          console.error("reel with music failed, posting without music", String(error).slice(0, 300));
-          mediaId = await d.ig.publish("reel", [url], reelCaption(reel), undefined, coverUrl);
-        }
+        const mediaId = await postReel(reel, reelData(reel, now), reelCaption(reel), "reel");
         for (const s of reel) s.inReel = true;
         state.posts.push({ at: new Date().toISOString(), format: "reel", keys: reel.map((s) => s.key), mediaId });
-        console.log("reel posted", mediaId, reel.length, `${r.seconds.toFixed(1)}s`, `audio ${audio}`);
+        console.log("reel posted", mediaId, reel.length);
       } catch (error) {
         console.error("reel failed", String(error));
       }

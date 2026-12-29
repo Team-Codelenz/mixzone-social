@@ -477,3 +477,24 @@ Deno.test("Tagesplan: bis zu 4 Reels in festen Zeitfenstern, ein Tages-Karussell
   assert(coverArgs("#1C3F8C").includes("pad=1080:1920:0:285:color=0x1C3F8C"));
   assert(coverArgs("rot").includes("pad=1080:1920:0:285:color=0x14185A"));
 });
+
+Deno.test("Countdown-Reel nur in den 5 Tagen vor dem Fenster, mit den meistgenannten Käufern", async () => {
+  const { countdownDue } = await import("./plan.ts");
+  const { countdownCaption, countdownReelData } = await import("./content.ts");
+  const state = emptyState();
+  const base = fact();
+  const t = new Date("2026-12-29T09:00:00Z");
+  upsertStory(state, { ...base, stage: "rumour", player_last_name: "Alpha", to_club: "Besiktas" }, item, t);
+  upsertStory(state, { ...base, stage: "negotiation", player_last_name: "Beta", to_club: "Besiktas" }, item, t);
+  upsertStory(state, { ...base, stage: "rumour", player_last_name: "Gamma", to_club: "Lazio" }, item, t);
+  assertEquals(countdownDue(state, new Date("2026-12-29T10:00:00Z")), null);
+  const cd = countdownDue(state, new Date("2026-12-29T11:30:00Z"))!;
+  assertEquals(cd.days, 3);
+  assertEquals(cd.clubs[0], ["Besiktas", 2]);
+  assertEquals(cd.moves.map((s) => s.fact.player_last_name), ["Beta", "Gamma"]);
+  assertEquals(countdownReelData(cd, t).hook1, "3 days");
+  assert(countdownCaption(cd).includes("Besiktas: 2 reported targets"));
+  assertEquals(countdownDue(state, new Date("2026-12-20T11:30:00Z")), null);
+  state.posts.push({ at: "2026-12-29T11:31:00Z", format: "countdown", keys: [], mediaId: "c" });
+  assertEquals(countdownDue(state, new Date("2026-12-29T15:00:00Z")), null);
+});

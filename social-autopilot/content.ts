@@ -1,5 +1,5 @@
 import type { Stage, TransferFact } from "./extract.ts";
-import type { Story } from "./plan.ts";
+import type { Countdown, Story } from "./plan.ts";
 import type { Photo } from "./photo.ts";
 
 const STUFE: Record<Stage, string> = {
@@ -386,6 +386,43 @@ export function weeklyReelData(stories: Story[], now: Date): Record<string, unkn
     sub: "of the week. <em>Guess #1</em> before it drops.",
     moves: (base.moves as Record<string, unknown>[]).map((m, i) => ({ ...m, rang: n - i })),
   };
+}
+
+export function countdownReelData(cd: Countdown, now: Date): Record<string, unknown> {
+  const base = reelData(cd.moves, now);
+  const top = cd.clubs[0];
+  const busy = top && top[1] > 1 ? `<em>${escHtml(top[0])}</em> are the busiest buyers so far.` : "Here is <em>who is shopping</em>.";
+  return {
+    ...base,
+    datum: `The ${cd.window.name.split(" ")[0]} window`,
+    hook1: `${cd.days} ${cd.days === 1 ? "day" : "days"}`,
+    hook2: "to go",
+    sub: busy,
+  };
+}
+
+export function countdownCaption(cd: Countdown): string {
+  const opens = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", day: "numeric", month: "long" }).format(new Date(`${cd.window.start}T12:00:00Z`));
+  return [
+    `${cd.days} ${cd.days === 1 ? "day" : "days"} until the ${cd.window.name} opens on ${opens}. Here is what to expect.`,
+    searchLine(cd.moves),
+    "",
+    "Clubs linked with the most new players this week:",
+    ...cd.clubs.map(([club, n]) => `${club}: ${n} ${n === 1 ? "reported target" : "reported targets"}`),
+    "",
+    "The biggest open stories:",
+    ...cd.moves.map(line),
+    "",
+    "Which club needs a signing the most this January?",
+    "Send this to a mate who follows the window.",
+    FOLLOW,
+    "",
+    hashtags(cd.moves),
+  ].join("\n");
+}
+
+function escHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 export function weeklyCaption(stories: Story[]): string {
