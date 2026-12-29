@@ -1,6 +1,7 @@
 (function () {
   const D = window.MIXZONE_DATA || DATA;
-  const HOOK = D.hookless ? 0 : D.hookSeconds || (D.mode === "countdown" ? 3.0 : 2.4);
+  const BREAK = 3.2;
+  const HOOK = D.hookless ? (D.moves && D.moves.length ? BREAK : 0) : D.hookSeconds || (D.mode === "countdown" ? 3.0 : 2.4);
   const MOVE = 4.5;
   const LEAD = 1.4;
   const OUTRO = 2.8;
@@ -17,7 +18,8 @@
   }
   const ARROW = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
   const moves = (D.moves || []).slice(0, D.mode === "countdown" ? 5 : 4);
-  const total = HOOK + moves.length * MOVE + OUTRO;
+  const TAIL = D.hookless ? 0 : OUTRO;
+  const total = HOOK + moves.length * MOVE + TAIL;
   const root = document.getElementById("reel");
 
   function esc(s) {
@@ -62,8 +64,30 @@
     return "to " + c + ".";
   }
 
+  const KICK = { geruecht: "Transfer rumour", verhandlung: "Talks underway", fix: "Deal agreed", offiziell: "Official", geplatzt: "Deal off" };
+  function breaking(m) {
+    const n = esc(m.spieler.nachname), c = "<em>" + esc(m.nach.name) + "</em>";
+    if (m.stufe === "verhandlung") return c + " in talks for " + n;
+    if (m.stufe === "fix") return n + " to " + c + ": agreed";
+    if (m.stufe === "offiziell") return n + " joins " + c;
+    if (m.stufe === "geplatzt") return n + " to " + esc(m.nach.name) + ": <em>off</em>";
+    return n + " to " + c + "?";
+  }
+  function side(c) {
+    const inner = c.wappen ? '<img src="' + esc(c.wappen) + '" alt="">' : '<b style="color:' + txt(c.farbe) + '">' + esc(c.kurz) + "</b>";
+    return '<div class="br-side"><div class="br-crest" style="background:' + (c.wappen ? "#fff" : c.farbe) + '">' + inner + "</div><span>" + esc(c.name) + "</span></div>";
+  }
+
   let html = "";
-  if (HOOK > 0) html += '<section class="scene ink" data-s="hook">' +
+  if (D.hookless && HOOK > 0) {
+    const m0 = moves[0];
+    html += '<section class="scene ink" data-s="hook">' +
+      '<div class="abs br-bar' + (m0.stufe === "geplatzt" ? " off" : "") + '"><i></i><span>' + esc(KICK[m0.stufe] || KICK.geruecht) + "</span></div>" +
+      '<div class="abs br-mid"><p class="br-head">' + breaking(m0) + "</p></div>" +
+      '<div class="abs br-clubs">' + side(m0.von) + '<div class="br-ar">' + ARROW + "</div>" + side(m0.nach) + "</div>" +
+      '<div class="abs br-mark"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div>' +
+      "</section>";
+  } else if (HOOK > 0) html += '<section class="scene ink" data-s="hook">' +
     '<p class="abs hk-kicker">' + esc(D.datum || "Today") + '</p>' +
     '<p class="abs hk-word hk-w1">' + esc(D.hook1 || "Transfer") + '</p>' +
     '<p class="abs hk-word hk-w2">' + esc(D.hook2 || "update") + '</p>' +
@@ -84,7 +108,7 @@
     html += '<section class="scene paper" data-s="move">' +
       '<div class="abs mv-top"><div class="sbar ' + st.c + '">' + bar + "</div></div>" +
       '<p class="abs mv-stage ' + st.c + '">' + st.t + "</p>" +
-      '<p class="abs mv-count">' + (m.rang ? "#" + m.rang : (i + 1) + " / " + moves.length) + "</p>" +
+      '<p class="abs mv-count">' + (m.rang ? "#" + m.rang : moves.length > 1 ? (i + 1) + " / " + moves.length : "") + "</p>" +
       '<div class="abs mv-plate" style="background:' + plate + ";color:" + txt(plate) + '"><div class="pin">' +
       '<p class="mv-fn">' + esc(m.spieler.vorname) + "</p>" +
       '<p class="mv-ln">' + esc(m.spieler.nachname) + "</p>" +
@@ -102,7 +126,7 @@
       "</section>";
   });
 
-  html += '<section class="scene ink" data-s="outro">' +
+  if (TAIL > 0) html += '<section class="scene ink" data-s="outro">' +
     '<div class="abs ot-icon"><img src="mixzone-icon.svg" alt=""></div>' +
     '<p class="abs ot-big">Every move.<br>Plainly.</p>' +
     '<p class="abs ot-sub">Follow for the whole window</p>' +
@@ -133,6 +157,24 @@
         }
         if (ln.getBoundingClientRect().width > 936) problems.push("name too long");
       }
+      const bh = sc.querySelector(".br-head");
+      if (bh) {
+        const box = sc.querySelector(".br-mid");
+        let z = 210;
+        bh.style.fontSize = z + "px";
+        while (z > 90 && (bh.scrollWidth > 936 || bh.getBoundingClientRect().height > box.clientHeight)) {
+          z -= 4;
+          bh.style.fontSize = z + "px";
+        }
+      }
+      sc.querySelectorAll(".br-side span").forEach(function (sp) {
+        let z = 46;
+        sp.style.fontSize = z + "px";
+        while (z > 28 && sp.scrollWidth > sp.clientWidth) {
+          z -= 2;
+          sp.style.fontSize = z + "px";
+        }
+      });
       const hl = sc.querySelector(".mv-hl");
       if (hl) {
         let hs = 76;
@@ -157,7 +199,16 @@
 
   function q(sc, sel) { return sc.querySelector(sel); }
 
+  function brk(sc, t) {
+    const z = 1 + 0.035 * (t / BREAK);
+    q(sc, ".br-head").style.transform = "scale(" + z + ")";
+    q(sc, ".br-bar i").style.opacity = 0.35 + 0.65 * Math.abs(Math.cos(t * 4));
+    const sides = sc.querySelectorAll(".br-crest");
+    sides.forEach(function (c) { c.style.transform = "scale(" + (1 + 0.04 * Math.sin(t * 2.2)) + ")"; });
+  }
+
   function hook(sc, t) {
+    if (q(sc, ".br-head")) return brk(sc, t);
     const k = q(sc, ".hk-kicker"), w1 = q(sc, ".hk-w1"), w2 = q(sc, ".hk-w2"), line = q(sc, ".hk-line"), sub = q(sc, ".hk-sub"), mark = q(sc, ".hk-mark");
     let p = outCubic(prog(t, 0.05, 0.35));
     set(k, 0, 30 * (1 - p), 1, p);
@@ -249,7 +300,8 @@
     const off = HOOK > 0 ? 1 : 0;
     if (t < HOOK) { idx = 0; local = t; }
     else if (t < HOOK + moves.length * MOVE) { idx = off + Math.floor((t - HOOK) / MOVE); local = (t - HOOK) % MOVE; }
-    else { idx = scenes.length - 1; local = t - HOOK - moves.length * MOVE; }
+    else if (TAIL > 0) { idx = scenes.length - 1; local = t - HOOK - moves.length * MOVE; }
+    else { idx = scenes.length - 1; local = MOVE - 0.001; }
     scenes.forEach(function (sc, i) { sc.classList.toggle("on", i === idx); });
     const sc = scenes[idx];
     const kind = sc.dataset.s;
@@ -265,7 +317,7 @@
 
   function go() {
     fit();
-    seek(Math.min(total, 1.2));
+    seek(D.hookless ? 0.5 : Math.min(total, 1.2));
     document.body.dataset.problems = problems.join("; ");
     document.body.dataset.ready = "1";
   }

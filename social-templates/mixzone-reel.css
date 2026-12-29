@@ -44,6 +44,23 @@ body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); 
 .mv-foot img { height: 56px; display: block; }
 .mv-foot span { font-size: 34px; color: var(--ink2); font-weight: 500; }
 
+.br-bar { left: 0; right: 0; top: 250px; height: 120px; background: var(--o); color: #fff; display: flex; align-items: center; justify-content: center; gap: 26px; font-weight: 900; font-size: 58px; letter-spacing: .12em; text-transform: uppercase; }
+.br-bar.off { background: #3A3F47; }
+.br-bar i { width: 30px; height: 30px; border-radius: 50%; background: #fff; display: block; }
+.br-mid { left: 72px; right: 72px; top: 440px; height: 760px; display: flex; align-items: center; justify-content: center; }
+.br-head { width: 936px; text-align: center; text-wrap: balance; font-weight: 900; line-height: .92; letter-spacing: -.035em; text-transform: uppercase; color: #fff; transform-origin: center center; }
+.br-head em { font-style: normal; color: var(--o); }
+.br-clubs { left: 72px; right: 72px; top: 1270px; display: grid; grid-template-columns: 1fr 120px 1fr; align-items: start; }
+.br-side { display: flex; flex-direction: column; align-items: center; gap: 22px; min-width: 0; }
+.br-crest { width: 190px; height: 190px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+.br-crest img { width: 70%; height: 70%; object-fit: contain; display: block; }
+.br-crest b { font-weight: 900; font-size: 64px; }
+.br-side span { width: 100%; text-align: center; font-weight: 700; font-size: 46px; white-space: nowrap; overflow: hidden; color: rgba(255,255,255,.88); }
+.br-ar { display: flex; justify-content: center; padding-top: 65px; }
+.br-ar .ic { width: 64px; height: 64px; stroke: var(--o); stroke-width: 3; fill: none; }
+.br-mark { left: 0; right: 0; bottom: 120px; display: flex; align-items: center; justify-content: center; gap: 22px; }
+.br-mark img { height: 60px; display: block; }
+
 .wipe { position: absolute; top: 0; bottom: 0; width: 1180px; left: -1180px; background: var(--o); z-index: 20; }
 
 .ot-icon { left: 50%; top: 600px; width: 260px; height: 260px; margin-left: -130px; }
