@@ -66,7 +66,7 @@ ol, ul { list-style: none; }
 .logo { display: flex; align-items: center; gap: .36em; flex: none; }
 .logo img { display: block; height: 1em; width: auto; }
 .logo img.mark { height: 1.9em; border-radius: .14em; }
-.foot .q { color: var(--ink2); font-weight: 500; line-height: 1.3; text-align: right; }
+.foot .q { color: var(--ink2); font-weight: 500; line-height: 1.3; text-align: right; text-wrap: balance; }
 .ink .foot .q { color: rgba(255,255,255,.72); }
 
 .kicker { font-weight: 600; color: var(--ink2); line-height: 1.2; }
@@ -395,10 +395,10 @@ ol, ul { list-style: none; }
 .pk .fe { display: flex; flex-direction: column; }
 .pk .fee { font-size: 120px; }
 .pk .fee.open { color: inherit; opacity: .7; }
-.pk .cap { font-size: 28px; margin-top: 10px; }
+.pk .cap { font-size: 28px; margin-top: 10px; color: inherit; opacity: .82; }
 .pk.ink .cap { color: rgba(255,255,255,.78); }
 .pk .who { font-size: 36px; font-weight: 700; text-align: right; white-space: nowrap; }
-.pk .q { margin-top: 30px; font-size: 26px; font-weight: 500; line-height: 1.3; opacity: .78; flex: none; }
+.pk .q { margin-top: 30px; font-size: 26px; font-weight: 500; line-height: 1.3; opacity: .86; flex: none; }
 
 
 .pk.has-ph { position: relative; }

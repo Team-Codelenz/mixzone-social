@@ -29,8 +29,9 @@ body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); 
 .mv-ln { display: inline-block; font-weight: 900; letter-spacing: -.045em; line-height: .9; white-space: nowrap; margin-left: -.04em; }
 .mv-pos { font-weight: 500; font-size: 46px; opacity: .86; line-height: 1.2; margin-top: 30px; }
 .mv-band { left: 0; right: 0; top: 1020px; }
-.mv-band .band .to { padding-right: 150px; }
-.mv-band .band { --bh: 156px; --ba: 112px; --bc: 48px; --bn: 40px; --bp: 44px; }
+.mv-band .band { --bh: 156px; --ba: 112px; --bc: 48px; --bn: 40px; --bp: 60px; }
+.mv-band .band > div:first-child { padding: 0 24px 0 var(--bp); gap: 24px; }
+.mv-band .band > .to { padding: 0 var(--bp) 0 24px; gap: 24px; }
 .mv-fee { left: 72px; top: 1236px; }
 .mv-fee .fee { font-size: 190px; }
 .mv-fee .fee.open { font-size: 160px; }
@@ -49,4 +50,4 @@ body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); 
 .ot-big { left: 72px; right: 72px; top: 940px; text-align: center; font-weight: 900; font-size: 120px; line-height: .95; letter-spacing: -.045em; }
 .ot-sub { left: 72px; right: 72px; top: 1210px; text-align: center; font-weight: 600; font-size: 52px; color: rgba(255,255,255,.78); }
 .ot-handle { left: 72px; right: 72px; top: 1300px; text-align: center; font-weight: 800; font-size: 56px; color: var(--o); }
-.mv-band .band .crest { height: calc(var(--bh) * .66); width: calc(var(--bh) * .66); padding: calc(var(--bh) * .09); box-sizing: border-box; background: #fff; border-radius: 50%; object-fit: contain; flex: none; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+.mv-band .band .crest { height: calc(var(--bh) * .58); width: calc(var(--bh) * .58); padding: calc(var(--bh) * .09); box-sizing: border-box; background: #fff; border-radius: 50%; object-fit: contain; flex: none; box-shadow: 0 2px 6px rgba(0,0,0,.18); }

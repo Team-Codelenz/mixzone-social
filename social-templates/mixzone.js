@@ -134,7 +134,8 @@
 
   function fee(a) {
     if (!a || a.mio == null) {
-      return '<div><span class="fee open">' + T_.feeOpen + '</span><span class="cap">' + esc((a && a.text) || T_.feeOpenCap) + "</span></div>";
+      const loan = a && a.text === "Loan";
+      return '<div><span class="fee open">' + (loan ? T_.pkLoan : T_.feeOpen) + '</span><span class="cap">' + (loan ? T_.pkLoanCap : T_.feeOpenCap) + "</span></div>";
     }
     return '<div class="feebox"><span class="fee">' + T_.fee(num(a.mio)) + "</span><span class=\"cap\">" + esc(a.text || T_.feeCap) + "</span></div>";
   }
@@ -273,6 +274,11 @@
     root.innerHTML = T[template](d, format);
     const go = function () {
       root.querySelectorAll("[data-fit]").forEach(fit);
+      root.querySelectorAll(".band").forEach(function (b) {
+        const spans = Array.prototype.slice.call(b.querySelectorAll("span"));
+        const min = Math.min.apply(null, spans.map(function (s) { return parseFloat(getComputedStyle(s).fontSize); }));
+        spans.forEach(function (s) { s.style.fontSize = min + "px"; });
+      });
       const probs = overflowCheck(root);
       document.body.dataset.ready = "1";
       document.body.dataset.problems = probs.join(" | ");

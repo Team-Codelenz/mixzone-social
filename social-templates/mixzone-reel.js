@@ -105,6 +105,12 @@
   const scenes = Array.prototype.slice.call(root.querySelectorAll(".scene"));
   const problems = [];
 
+  function evenBand(b) {
+    const spans = Array.prototype.filter.call(b.querySelectorAll("span"), function (s) { return s.style.display !== "none"; });
+    const min = Math.min.apply(null, spans.map(function (s) { return parseFloat(getComputedStyle(s).fontSize); }));
+    spans.forEach(function (s) { s.style.fontSize = min + "px"; });
+  }
+
   function fit() {
     scenes.forEach(function (sc) {
       sc.classList.add("on");
@@ -120,12 +126,13 @@
       }
       sc.querySelectorAll(".band span").forEach(function (s) {
         let px = parseFloat(getComputedStyle(s).fontSize);
-        while (px > 28 && s.scrollWidth > s.clientWidth + 1) {
+        while (px > 26 && s.scrollWidth > s.clientWidth) {
           px -= 2;
           s.style.fontSize = px + "px";
         }
-        if (s.scrollWidth > s.clientWidth + 1) s.style.display = "none";
+        if (s.scrollWidth > s.clientWidth) s.style.display = "none";
       });
+      sc.querySelectorAll(".band").forEach(evenBand);
       sc.classList.remove("on");
     });
   }
