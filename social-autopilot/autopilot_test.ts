@@ -97,7 +97,7 @@ Deno.test("template data and caption follow the house rules", () => {
   const caption = roundupCaption([s], now);
   assert(caption.startsWith("Rumours of the day: Tomás Varga to FC Nordhafen: talks underway with Sporting Almada."));
   assert(caption.includes("\nFC Nordhafen transfer news · Sporting Almada transfer news\n"));
-  assert(caption.endsWith("#Nordhafen #SportingAlmada #PremierLeague #TransferNews #TransferWindow"));
+  assert(caption.endsWith("#Nordhafen #SportingAlmada #PremierLeague #TransferNews #foryou"));
   assert(caption.includes("Follow @mixzone_transfer"));
   assertEquals(viennaStamp(new Date("2026-07-01T10:00:00Z")), "2026-07-01T12:00");
 });
@@ -165,7 +165,7 @@ Deno.test("big agreed moves get one feed post in daytime, then wait for the gap"
   assert(cap.startsWith("Agreed: Tomás Varga to FC Nordhafen from Sporting Almada.\nFC Nordhafen transfer news · Sporting Almada transfer news\n"));
   assert(cap.includes("Follow @mixzone_transfer"));
   assert(!/here we go/i.test(cap));
-  assertEquals(hashtags([s]), "#Nordhafen #SportingAlmada #PremierLeague #TransferNews #TransferWindow");
+  assertEquals(hashtags([s]), "#Nordhafen #SportingAlmada #PremierLeague #TransferNews #foryou");
 });
 
 Deno.test("alte Meldungen werden nicht mehr gepostet", () => {
@@ -299,7 +299,7 @@ Deno.test("Foto-Suche nimmt nur die passende Fußballer-Seite und bricht sonst s
 Deno.test("bekannte Vereine bekommen ihre üblichen Hashtags", async () => {
   const { hashtags } = await import("./content.ts");
   const s = upsertStory(emptyState(), fact({ to_club: "Real Madrid", from_club: "Arsenal", league: "LaLiga" }), item, new Date("2026-12-27T11:00:00Z"));
-  assertEquals(hashtags([s]), "#RealMadrid #Arsenal #LaLiga #TransferNews #TransferWindow");
+  assertEquals(hashtags([s]), "#RealMadrid #Arsenal #LaLiga #TransferNews #foryou");
 });
 
 Deno.test("Tagesrückblick ab 22 Uhr mit allen fixen Wechseln des Tages, einmal pro Tag", async () => {
