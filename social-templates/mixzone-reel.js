@@ -1,7 +1,8 @@
 (function () {
   const D = window.MIXZONE_DATA || DATA;
-  const HOOK = D.mode === "countdown" ? 3.0 : 2.4;
-  const MOVE = 4.4;
+  const HOOK = D.hookless ? 0 : D.mode === "countdown" ? 3.0 : 2.4;
+  const MOVE = 5.8;
+  const LEAD = 1.4;
   const OUTRO = 2.8;
   const WIPE = 0.36;
   const STAGES = {
@@ -53,8 +54,16 @@
     el.style.opacity = o;
   }
 
+  function headline(m) {
+    const c = m.nach.name;
+    if (m.stufe === "geruecht") return "to " + c + "?";
+    if (m.stufe === "verhandlung") return c + " in talks";
+    if (m.stufe === "geplatzt") return "to " + c + ": off.";
+    return "to " + c + ".";
+  }
+
   let html = "";
-  html += '<section class="scene ink" data-s="hook">' +
+  if (HOOK > 0) html += '<section class="scene ink" data-s="hook">' +
     '<p class="abs hk-kicker">' + esc(D.datum || "Today") + '</p>' +
     '<p class="abs hk-word hk-w1">' + esc(D.hook1 || "Transfer") + '</p>' +
     '<p class="abs hk-word hk-w2">' + esc(D.hook2 || "update") + '</p>' +
@@ -79,7 +88,7 @@
       '<div class="abs mv-plate" style="background:' + plate + ";color:" + txt(plate) + '"><div class="pin">' +
       '<p class="mv-fn">' + esc(m.spieler.vorname) + "</p>" +
       '<p class="mv-ln">' + esc(m.spieler.nachname) + "</p>" +
-      (m.spieler.info ? '<p class="mv-pos">' + esc(m.spieler.info) + "</p>" : "") +
+      (D.hookless ? '<p class="mv-hl">' + esc(headline(m)) + "</p>" : m.spieler.info ? '<p class="mv-pos">' + esc(m.spieler.info) + "</p>" : "") +
       "</div></div>" +
       '<div class="abs mv-band"><div class="band">' +
       '<div style="background:' + m.von.farbe + ";color:" + txt(m.von.farbe) + '">' + mark(m.von) + "<span>" + esc(m.von.name) + "</span></div>" +
@@ -124,6 +133,15 @@
         }
         if (ln.getBoundingClientRect().width > 936) problems.push("name too long");
       }
+      const hl = sc.querySelector(".mv-hl");
+      if (hl) {
+        let hs = 76;
+        hl.style.fontSize = hs + "px";
+        while (hs > 44 && hl.scrollWidth > 936) {
+          hs -= 2;
+          hl.style.fontSize = hs + "px";
+        }
+      }
       sc.querySelectorAll(".band span").forEach(function (s) {
         let px = parseFloat(getComputedStyle(s).fontSize);
         while (px > 26 && s.scrollWidth > s.clientWidth) {
@@ -164,9 +182,9 @@
     w.style.transform = "translateX(" + (p * 2360) + "px)";
   }
 
-  function move(sc, t) {
-    wipeIn(sc, t);
-    const s = t - 0.04;
+  function move(sc, t, first) {
+    wipeIn(sc, first ? t + LEAD : t);
+    const s = (first ? t + LEAD : t) - 0.04;
     const bars = sc.querySelectorAll(".sbar i");
     bars.forEach(function (b, i) {
       const p = outCubic(prog(s, 0.15 + i * 0.07, 0.3));
@@ -187,6 +205,8 @@
     ln.style.transform += " scale(" + (1 + 0.02 * clamp((s - 1.1) / 3)) + ")";
     const pos = q(sc, ".mv-pos");
     if (pos) { p = outCubic(prog(s, 0.75, 0.4)); set(pos, 0, 30 * (1 - p), 1, p * 0.86); }
+    const hl = q(sc, ".mv-hl");
+    if (hl) { p = outCubic(prog(s, 0.7, 0.45)); set(hl, 0, 30 * (1 - p), 1, p); }
     const band = sc.querySelectorAll(".band > div");
     p = outQuint(prog(s, 0.8, 0.5));
     set(band[0], -600 * (1 - p), 0, 1, 1);
@@ -226,20 +246,21 @@
 
   function seek(t) {
     let idx, local;
+    const off = HOOK > 0 ? 1 : 0;
     if (t < HOOK) { idx = 0; local = t; }
-    else if (t < HOOK + moves.length * MOVE) { idx = 1 + Math.floor((t - HOOK) / MOVE); local = (t - HOOK) % MOVE; }
+    else if (t < HOOK + moves.length * MOVE) { idx = off + Math.floor((t - HOOK) / MOVE); local = (t - HOOK) % MOVE; }
     else { idx = scenes.length - 1; local = t - HOOK - moves.length * MOVE; }
     scenes.forEach(function (sc, i) { sc.classList.toggle("on", i === idx); });
     const sc = scenes[idx];
     const kind = sc.dataset.s;
     if (kind === "hook") hook(sc, local);
-    else if (kind === "move") move(sc, local);
+    else if (kind === "move") move(sc, local, HOOK === 0 && idx === 0);
     else outro(sc, local);
     return idx;
   }
 
   window.reelDuration = total;
-  window.reelScenes = scenes.map(function (sc, i) { return { kind: sc.dataset.s, start: i === 0 ? 0 : (sc.dataset.s === "move" ? HOOK + (i - 1) * MOVE : HOOK + moves.length * MOVE) }; });
+  window.reelScenes = scenes.map(function (sc, i) { return { kind: sc.dataset.s, start: sc.dataset.s === "hook" ? 0 : (sc.dataset.s === "move" ? HOOK + (i - (HOOK > 0 ? 1 : 0)) * MOVE : HOOK + moves.length * MOVE) }; });
   window.reelSeek = seek;
 
   function go() {

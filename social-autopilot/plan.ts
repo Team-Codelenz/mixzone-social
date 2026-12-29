@@ -224,7 +224,7 @@ export function reelDue(state: State, now: Date, limits: Limits = LIMITS): Story
   return pool.length >= limits.minReel ? pool : [];
 }
 
-export function reelSlotDue(state: State, now: Date, limits: Limits = LIMITS, size = 3): Story[] {
+export function reelSlotDue(state: State, now: Date, limits: Limits = LIMITS, size = 2): Story[] {
   const { day, hour } = viennaParts(now);
   const slot = [...limits.reelHours].reverse().find((h) => hour >= h);
   if (slot === undefined) return [];

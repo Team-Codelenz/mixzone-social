@@ -290,6 +290,7 @@ export function reelData(stories: Story[], now: Date): Record<string, unknown> {
   const datum = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", day: "numeric", month: "short" }).format(now);
   return {
     datum,
+    hookless: true,
     moves: stories.map((s) => {
       const d = templateData(s, now);
       return { stufe: d.stufe, spieler: d.spieler, von: d.von, nach: d.nach, abloese: d.abloese, quelle: s.source };
@@ -380,6 +381,7 @@ export function weeklyReelData(stories: Story[], now: Date): Record<string, unkn
   const n = stories.length;
   return {
     ...base,
+    hookless: false,
     mode: "countdown",
     hook1: `Top ${n}`,
     hook2: "deals",
@@ -394,6 +396,7 @@ export function countdownReelData(cd: Countdown, now: Date): Record<string, unkn
   const busy = top && top[1] > 1 ? `<em>${escHtml(top[0])}</em> are the busiest buyers so far.` : "Here is <em>who is shopping</em>.";
   return {
     ...base,
+    hookless: false,
     datum: `The ${cd.window.name.split(" ")[0]} window`,
     hook1: `${cd.days} ${cd.days === 1 ? "day" : "days"}`,
     hook2: "to go",
