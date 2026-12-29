@@ -392,8 +392,11 @@ export function weeklyReelData(stories: Story[], now: Date): Record<string, unkn
 
 export function countdownReelData(cd: Countdown, now: Date): Record<string, unknown> {
   const base = reelData(cd.moves, now);
-  const top = cd.clubs[0];
-  const busy = top && top[1] > 1 ? `<em>${escHtml(top[0])}</em> are the busiest buyers so far.` : "Here is <em>who is shopping</em>.";
+  const busy = !cd.focus
+    ? "Here is <em>who is shopping</em>."
+    : cd.reason
+    ? `Why <em>${escHtml(cd.focus)}</em> are shopping: ${escHtml(cd.reason)}.`
+    : `<em>${escHtml(cd.focus)}</em> are the busiest buyers so far.`;
   return {
     ...base,
     hookless: false,
@@ -401,6 +404,7 @@ export function countdownReelData(cd: Countdown, now: Date): Record<string, unkn
     hook1: `${cd.days} ${cd.days === 1 ? "day" : "days"}`,
     hook2: "to go",
     sub: busy,
+    hookSeconds: cd.reason ? 4.6 : 3.0,
   };
 }
 
@@ -410,6 +414,7 @@ export function countdownCaption(cd: Countdown): string {
     `${cd.days} ${cd.days === 1 ? "day" : "days"} until the ${cd.window.name} opens on ${opens}. Here is what to expect.`,
     searchLine(cd.moves),
     "",
+    ...(cd.focus ? [`${cd.focus} are the busiest buyers this week${cd.reason ? `, ${cd.reason}` : ""}.`, ""] : []),
     "Clubs linked with the most new players this week:",
     ...cd.clubs.map(([club, n]) => `${club}: ${n} ${n === 1 ? "reported target" : "reported targets"}`),
     "",

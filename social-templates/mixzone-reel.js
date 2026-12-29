@@ -1,6 +1,6 @@
 (function () {
   const D = window.MIXZONE_DATA || DATA;
-  const HOOK = D.hookless ? 0 : D.mode === "countdown" ? 3.0 : 2.4;
+  const HOOK = D.hookless ? 0 : D.hookSeconds || (D.mode === "countdown" ? 3.0 : 2.4);
   const MOVE = 4.5;
   const LEAD = 1.4;
   const OUTRO = 2.8;

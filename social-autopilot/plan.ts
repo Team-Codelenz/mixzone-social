@@ -299,6 +299,8 @@ export interface Countdown {
   days: number;
   moves: Story[];
   clubs: [string, number][];
+  focus: string | null;
+  reason: string | null;
 }
 
 export function countdownDue(state: State, now: Date, windows: TransferWindow[] = WINDOWS, hour = 12, lead = 5, size = 4): Countdown | null {
@@ -313,13 +315,16 @@ export function countdownDue(state: State, now: Date, windows: TransferWindow[] 
     const count = new Map<string, number>();
     for (const s of open) count.set(s.fact.to_club!, (count.get(s.fact.to_club!) ?? 0) + 1);
     const clubs = [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    const moves: Story[] = [];
+    const rank = (list: Story[]) => list.sort((a, b) => HOOK_RANK[b.fact.stage] - HOOK_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0) || b.seenAt.localeCompare(a.seenAt));
+    const focus = clubs.length && clubs[0][1] >= 2 ? clubs[0][0] : null;
+    const moves: Story[] = focus ? rank(open.filter((s) => s.fact.to_club === focus)).slice(0, size - 1) : [];
     for (const [club] of clubs) {
-      const best = open.filter((s) => s.fact.to_club === club).sort((a, b) => HOOK_RANK[b.fact.stage] - HOOK_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0) || b.seenAt.localeCompare(a.seenAt))[0];
-      moves.push(best);
       if (moves.length >= size) break;
+      if (club === focus) continue;
+      moves.push(rank(open.filter((s) => s.fact.to_club === club))[0]);
     }
-    return moves.length >= 2 ? { window: w, days, moves, clubs: clubs.slice(0, 5) } : null;
+    const reason = focus ? open.find((s) => s.fact.to_club === focus && s.fact.reason)?.fact.reason ?? null : null;
+    return moves.length >= 2 ? { window: w, days, moves, clubs: clubs.slice(0, 5), focus, reason } : null;
   }
   return null;
 }
