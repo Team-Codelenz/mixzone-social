@@ -68,7 +68,7 @@
     const fee = m.abloese && m.abloese.mio != null
       ? '<p class="fee">€' + esc(m.abloese.mio) + "<small>m</small></p>"
       : '<p class="fee open">' + (m.abloese && m.abloese.text === "Loan" ? "Loan" : "tbc") + "</p>";
-    const cap = m.abloese && m.abloese.mio != null ? "Reported fee" : (m.abloese && m.abloese.text === "Loan" ? "Fee not reported" : "Reported fee");
+    const cap = m.abloese && m.abloese.mio != null ? "Reported fee" : "Fee not reported";
     html += '<section class="scene paper" data-s="move">' +
       '<div class="abs mv-top"><div class="sbar ' + st.c + '">' + bar + "</div></div>" +
       '<p class="abs mv-stage ' + st.c + '">' + st.t + "</p>" +
