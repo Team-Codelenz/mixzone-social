@@ -300,11 +300,13 @@ export function reelData(stories: Story[], now: Date): Record<string, unknown> {
 
 export function reelCaption(stories: Story[]): string {
   return [
-    stories.length === 1 ? "The transfer story of the day." : `${stories.length} transfer stories from today, in under 30 seconds.`,
+    hook(stories[0]),
+    searchLine(stories),
     "",
     ...stories.map(line),
     "",
-    "Follow for every move this window.",
+    question(stories[0]),
+    FOLLOW,
     "",
     hashtags(stories),
   ].join("\n");
