@@ -5,8 +5,8 @@ import { fetchFeeds, fetchInstagramJournalists, looksLikeTransfer } from "./rss.
 import { fetchArticle } from "./article.ts";
 import { reelCover, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
-import { countdownDue, dailyDue, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
-import { countdownCaption, countdownReelData, dailyCaption, dailyCoverData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
+import { countdownDue, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
+import { countdownCaption, countdownReelData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import type { Photo } from "./photo.ts";
 import { artistRegion, audioSearch, trending } from "./audio.ts";
 import { attachCrests, crestFinder } from "./crest.ts";
@@ -169,17 +169,16 @@ async function run() {
   const stories = storiesToPost(state, now);
   const force = env("MIXZONE_FORCE_ROUNDUP") === "1";
   const reel = reelSlotDue(state, now, force ? { ...LIMITS, reelHours: [0] } : LIMITS);
-  const daily = dailyDue(state, now, force ? { ...LIMITS, dailyHour: 0 } : LIMITS);
   const windowRecap = windowDue(state, now);
   const countdown = countdownDue(state, now, undefined, force ? 0 : 12);
   const weekly = weeklyDue(state, now, force ? 0 : 9);
-  if (stories.length === 0 && reel.length === 0 && daily.length === 0 && weekly.length === 0 && !windowRecap && !countdown) {
+  if (stories.length === 0 && reel.length === 0 && weekly.length === 0 && !windowRecap && !countdown) {
     await saveState(statePath, state);
     console.log("nothing to post");
     return;
   }
 
-  await attachCrests(state, [...stories, ...reel, ...daily, ...weekly, ...(windowRecap?.deals ?? []), ...(countdown?.moves ?? [])], crestFinder());
+  await attachCrests(state, [...stories, ...reel, ...weekly, ...(windowRecap?.deals ?? []), ...(countdown?.moves ?? [])], crestFinder());
   const stamp = now.toISOString().replace(/[:.]/g, "-");
   const plakat = (s: Story): Promise<[Record<string, unknown>, Photo | null]> => Promise.resolve([templateData(s, now), null]);
   const browser = await Browser.launch(chrome);
@@ -216,25 +215,6 @@ async function run() {
         console.log("window posted", mediaId, deals.length);
       } catch (error) {
         console.error("window failed", String(error));
-      }
-    }
-    if (daily.length) {
-      try {
-        const urls: string[] = [];
-        const cover = await render(browser, "titel-feed.html", "feed", dailyCoverData(daily, now));
-        urls.push(await d.host.upload(`${stamp}/daily-0-cover.jpg`, cover));
-        for (const [i, s] of daily.entries()) {
-          const img = await render(browser, "transfer-plakat-feed.html", "feed", templateData(s, now));
-          urls.push(await d.host.upload(`${stamp}/daily-${i + 1}-${slug(s)}.jpg`, img));
-        }
-        const end = await render(browser, "folgen-feed.html", "feed", followData());
-        urls.push(await d.host.upload(`${stamp}/daily-9-follow.jpg`, end));
-        const mediaId = await d.ig.publish("carousel", urls, dailyCaption(daily, now));
-        for (const s of daily) s.inDaily = true;
-        state.posts.push({ at: new Date().toISOString(), format: "daily", keys: daily.map((s) => s.key), mediaId });
-        console.log("daily posted", mediaId, daily.length);
-      } catch (error) {
-        console.error("daily failed", String(error));
       }
     }
     if (weekly.length) {
