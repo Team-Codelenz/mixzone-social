@@ -7,7 +7,7 @@ import { reelCover, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
 import { countdownDue, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
 import { countdownCaption, countdownReelData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
-import type { Photo } from "./photo.ts";
+import { photoFinder, type Photo } from "./photo.ts";
 import { artistRegion, audioSearch, trending } from "./audio.ts";
 import { attachCrests, crestFinder } from "./crest.ts";
 import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
@@ -240,9 +240,12 @@ async function run() {
       const r = await renderReel(browser, templatesDir, data, out, null);
       if (r.problems.length) throw new Error(`${name} problems: ${r.problems.join(", ")}`);
       const url = await d.host.upload(`${stamp}/${name}.mp4`, r.video, "video/mp4");
-      const top = templateData(stories[0], now);
-      const plate = await render(browser, "transfer-plakat-feed.html", "feed", top);
-      const coverUrl = await d.host.upload(`${stamp}/${name}-cover.jpg`, await reelCover(plate, String((top.nach as { farbe?: string }).farbe ?? "")));
+      let coverUrl: string | undefined;
+      if (!data.hookless) {
+        const top = templateData(stories[0], now);
+        const plate = await render(browser, "transfer-plakat-feed.html", "feed", top);
+        coverUrl = await d.host.upload(`${stamp}/${name}-cover.jpg`, await reelCover(plate, String((top.nach as { farbe?: string }).farbe ?? "")));
+      }
       const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIO;
       try {
         return await d.ig.publish("reel", [url], caption, audio, coverUrl);
@@ -262,7 +265,10 @@ async function run() {
     }
     if (reel.length) {
       try {
-        const mediaId = await postReel(reel, reelData(reel, now), reelCaption(reel), "reel");
+        const photo = await photoFinder()(reel[0].fact);
+        const data = reelData(reel, now) as { moves: Record<string, unknown>[] };
+        if (photo) data.moves[0].foto = { url: photo.url, credit: photo.credit };
+        const mediaId = await postReel(reel, data, withCredits(reelCaption(reel), [photo]), "reel");
         for (const s of reel) s.inReel = true;
         state.posts.push({ at: new Date().toISOString(), format: "reel", keys: reel.map((s) => s.key), mediaId });
         console.log("reel posted", mediaId, reel.length);

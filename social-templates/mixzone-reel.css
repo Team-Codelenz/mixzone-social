@@ -47,10 +47,10 @@ body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); 
 .br-bar { left: 0; right: 0; top: 250px; height: 120px; background: var(--o); color: #fff; display: flex; align-items: center; justify-content: center; gap: 26px; font-weight: 900; font-size: 58px; letter-spacing: .12em; text-transform: uppercase; }
 .br-bar.off { background: #3A3F47; }
 .br-bar i { width: 30px; height: 30px; border-radius: 50%; background: #fff; display: block; }
-.br-mid { left: 72px; right: 72px; top: 440px; height: 760px; display: flex; align-items: center; justify-content: center; }
+.br-mid { left: 72px; right: 72px; top: 420px; height: 640px; display: flex; align-items: center; justify-content: center; }
 .br-head { width: 936px; text-align: center; text-wrap: balance; font-weight: 900; line-height: .92; letter-spacing: -.035em; text-transform: uppercase; color: #fff; transform-origin: center center; }
 .br-head em { font-style: normal; color: var(--o); }
-.br-clubs { left: 72px; right: 72px; top: 1270px; display: grid; grid-template-columns: 1fr 120px 1fr; align-items: start; }
+.br-clubs { left: 72px; right: 72px; top: 1330px; display: grid; grid-template-columns: 1fr 260px 1fr; align-items: start; }
 .br-side { display: flex; flex-direction: column; align-items: center; gap: 22px; min-width: 0; }
 .br-crest { width: 190px; height: 190px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
 .br-crest img { width: 70%; height: 70%; object-fit: contain; display: block; }
@@ -58,8 +58,31 @@ body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); 
 .br-side span { width: 100%; text-align: center; font-weight: 700; font-size: 46px; white-space: nowrap; overflow: hidden; color: rgba(255,255,255,.88); }
 .br-ar { display: flex; justify-content: center; padding-top: 65px; }
 .br-ar .ic { width: 64px; height: 64px; stroke: var(--o); stroke-width: 3; fill: none; }
+.br-ctx { left: 96px; right: 96px; top: 1110px; text-align: center; font-weight: 500; line-height: 1.3; color: rgba(255,255,255,.86); text-wrap: balance; }
+.br-fee { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 190px; }
+.br-fee b { font-weight: 900; font-size: 88px; letter-spacing: -.03em; line-height: 1; color: #fff; }
+.br-fee small { font-size: 30px; font-weight: 600; color: rgba(255,255,255,.6); margin-top: 10px; text-transform: uppercase; letter-spacing: .1em; }
+.br-src { left: 72px; right: 72px; bottom: 220px; text-align: center; font-size: 34px; font-weight: 500; color: rgba(255,255,255,.6); }
+.br-src b { color: #fff; font-weight: 800; }
 .br-mark { left: 0; right: 0; bottom: 120px; display: flex; align-items: center; justify-content: center; gap: 22px; }
 .br-mark img { height: 60px; display: block; }
+
+.br-photo { left: 0; right: 0; top: 0; height: 960px; overflow: hidden; }
+.br-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; display: block; transform-origin: center 30%; }
+.br-shade { left: 0; right: 0; top: 0; height: 962px; background: linear-gradient(180deg, rgba(20,24,90,.35) 0%, rgba(20,24,90,0) 22%, rgba(20,24,90,0) 45%, rgba(20,24,90,.7) 74%, var(--ink) 100%); }
+.br-credit { left: 72px; right: 72px; bottom: 30px; font-size: 22px; font-weight: 500; color: rgba(255,255,255,.55); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.br-ph .br-bar { top: 740px; height: 100px; font-size: 48px; }
+.br-ph .br-mid { top: 860px; height: 330px; }
+.br-ph .br-ctx { top: 1205px; }
+.br-ph .br-clubs { top: 1470px; }
+.br-ph .br-fee { height: 140px; }
+.br-ph .br-fee b { font-size: 70px; }
+.br-ph .br-src { bottom: 180px; font-size: 30px; }
+.br-ph .br-crest { width: 140px; height: 140px; }
+.br-ph .br-ar { padding-top: 40px; }
+.br-ph .br-side { gap: 14px; }
+.br-ph .br-mark { bottom: 84px; }
+.br-ph .br-mark img { height: 50px; }
 
 .wipe { position: absolute; top: 0; bottom: 0; width: 1180px; left: -1180px; background: var(--o); z-index: 20; }
 

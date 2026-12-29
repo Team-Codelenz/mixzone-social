@@ -501,3 +501,18 @@ Deno.test("Countdown-Reel nur in den 5 Tagen vor dem Fenster, mit den meistgenan
   state.posts.push({ at: "2026-12-29T11:31:00Z", format: "countdown", keys: [], mediaId: "c" });
   assertEquals(countdownDue(state, new Date("2026-12-29T15:00:00Z")), null);
 });
+
+Deno.test("Plakat-Reel: Alarm-Zeile oben in der Beschreibung, ein Satz Einordnung im Bild", async () => {
+  const { reelCaption, reelData, alarm } = await import("./content.ts");
+  const state = emptyState();
+  const t = new Date("2026-12-29T09:30:00Z");
+  const s = upsertStory(state, fact({ stage: "done", summary: "Liverpool have agreed a fee. The defender has a medical on Friday." }), item, t);
+  assertEquals(alarm(s), "🚨🤝 BREAKING: DEAL AGREED");
+  assert(reelCaption([s]).startsWith("🚨🤝 BREAKING: DEAL AGREED\n"));
+  const d = reelData([s], t) as { hookless: boolean; moves: { kontext: string | null }[] };
+  assert(d.hookless);
+  assertEquals(d.moves[0].kontext, "Liverpool have agreed a fee.");
+  const r = upsertStory(state, fact({ stage: "rumour", player_last_name: "Other", summary: "" }), item, t);
+  assertEquals(alarm(r), "🚨👀 TRANSFER RUMOUR");
+  assertEquals((reelData([r], t) as { moves: { kontext: string | null }[] }).moves[0].kontext, null);
+});

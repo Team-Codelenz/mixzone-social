@@ -286,6 +286,13 @@ export function followData(): Record<string, unknown> {
   };
 }
 
+function context(s: Story): string | null {
+  const text = (s.fact.summary ?? "").trim();
+  if (!text) return null;
+  const first = text.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? text;
+  return first.length <= 160 ? first : `${first.slice(0, 157).replace(/\s+\S*$/, "")}…`;
+}
+
 export function reelData(stories: Story[], now: Date): Record<string, unknown> {
   const datum = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", day: "numeric", month: "short" }).format(now);
   return {
@@ -293,13 +300,26 @@ export function reelData(stories: Story[], now: Date): Record<string, unknown> {
     hookless: true,
     moves: stories.map((s) => {
       const d = templateData(s, now);
-      return { stufe: d.stufe, spieler: d.spieler, von: d.von, nach: d.nach, abloese: d.abloese, quelle: s.source };
+      return { stufe: d.stufe, spieler: d.spieler, von: d.von, nach: d.nach, abloese: d.abloese, quelle: s.source, kontext: context(s) };
     }),
   };
 }
 
+const ALARM: Record<string, string> = {
+  confirmed: "🚨✅ OFFICIAL: DONE DEAL",
+  done: "🚨🤝 BREAKING: DEAL AGREED",
+  negotiation: "🚨 BREAKING: TALKS UNDERWAY",
+  collapsed: "🚨❌ BREAKING: DEAL OFF",
+  rumour: "🚨👀 TRANSFER RUMOUR",
+};
+
+export function alarm(s: Story): string {
+  return ALARM[s.fact.stage] ?? ALARM.rumour;
+}
+
 export function reelCaption(stories: Story[]): string {
   return [
+    alarm(stories[0]),
     hook(stories[0]),
     searchLine(stories),
     "",

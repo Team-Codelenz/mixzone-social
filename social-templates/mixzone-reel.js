@@ -1,6 +1,6 @@
 (function () {
   const D = window.MIXZONE_DATA || DATA;
-  const BREAK = 3.2;
+  const BREAK = D.hookless ? 8 : 3.2;
   const HOOK = D.hookless ? (D.moves && D.moves.length ? BREAK : 0) : D.hookSeconds || (D.mode === "countdown" ? 3.0 : 2.4);
   const MOVE = 4.5;
   const LEAD = 1.4;
@@ -19,7 +19,8 @@
   const ARROW = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
   const moves = (D.moves || []).slice(0, D.mode === "countdown" ? 5 : 4);
   const TAIL = D.hookless ? 0 : OUTRO;
-  const total = HOOK + moves.length * MOVE + TAIL;
+  const cards = D.hookless ? [] : moves;
+  const total = HOOK + cards.length * MOVE + TAIL;
   const root = document.getElementById("reel");
 
   function esc(s) {
@@ -73,6 +74,14 @@
     if (m.stufe === "geplatzt") return n + " to " + esc(m.nach.name) + ": <em>off</em>";
     return n + " to " + c + "?";
   }
+  function feeText(m) {
+    if (m.abloese && m.abloese.mio != null) return "€" + m.abloese.mio + "m";
+    if (m.abloese && m.abloese.text === "Loan") return "Loan";
+    return "tbc";
+  }
+  function feeCap(m) {
+    return m.abloese && m.abloese.mio != null ? "Reported fee" : m.abloese && m.abloese.text === "Loan" ? "Deal type" : "Fee";
+  }
   function side(c) {
     const inner = c.wappen ? '<img src="' + esc(c.wappen) + '" alt="">' : '<b style="color:' + txt(c.farbe) + '">' + esc(c.kurz) + "</b>";
     return '<div class="br-side"><div class="br-crest" style="background:' + (c.wappen ? "#fff" : c.farbe) + '">' + inner + "</div><span>" + esc(c.name) + "</span></div>";
@@ -81,10 +90,14 @@
   let html = "";
   if (D.hookless && HOOK > 0) {
     const m0 = moves[0];
-    html += '<section class="scene ink" data-s="hook">' +
+    const ph = m0.foto && m0.foto.url;
+    html += '<section class="scene ink' + (ph ? " br-ph" : "") + '" data-s="hook">' +
+      (ph ? '<div class="abs br-photo"><img src="' + esc(m0.foto.url) + '" alt=""></div><div class="abs br-shade"></div>' + (m0.foto.credit ? '<p class="abs br-credit">' + esc(m0.foto.credit) + "</p>" : "") : "") +
       '<div class="abs br-bar' + (m0.stufe === "geplatzt" ? " off" : "") + '"><i></i><span>' + esc(KICK[m0.stufe] || KICK.geruecht) + "</span></div>" +
       '<div class="abs br-mid"><p class="br-head">' + breaking(m0) + "</p></div>" +
-      '<div class="abs br-clubs">' + side(m0.von) + '<div class="br-ar">' + ARROW + "</div>" + side(m0.nach) + "</div>" +
+      (m0.kontext ? '<p class="abs br-ctx">' + esc(m0.kontext) + "</p>" : "") +
+      '<div class="abs br-clubs">' + side(m0.von) + '<div class="br-fee"><b>' + esc(feeText(m0)) + "</b><small>" + esc(feeCap(m0)) + "</small></div>" + side(m0.nach) + "</div>" +
+      '<p class="abs br-src">Reported by <b>' + esc(m0.quelle) + "</b></p>" +
       '<div class="abs br-mark"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div>' +
       "</section>";
   } else if (HOOK > 0) html += '<section class="scene ink" data-s="hook">' +
@@ -96,7 +109,7 @@
     '<div class="abs hk-mark"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div>' +
     "</section>";
 
-  moves.forEach(function (m, i) {
+  cards.forEach(function (m, i) {
     const st = STAGES[m.stufe] || STAGES.geruecht;
     const plate = m.nach.farbe;
     let bar = "";
@@ -167,6 +180,15 @@
           bh.style.fontSize = z + "px";
         }
       }
+      const cx = sc.querySelector(".br-ctx");
+      if (cx) {
+        let z = 48;
+        cx.style.fontSize = z + "px";
+        while (z > 32 && cx.getBoundingClientRect().height > z * 1.3 * 3 + 4) {
+          z -= 2;
+          cx.style.fontSize = z + "px";
+        }
+      }
       sc.querySelectorAll(".br-side span").forEach(function (sp) {
         let z = 46;
         sp.style.fontSize = z + "px";
@@ -175,6 +197,11 @@
           sp.style.fontSize = z + "px";
         }
       });
+      const names = Array.prototype.slice.call(sc.querySelectorAll(".br-side span"));
+      if (names.length) {
+        const mn = Math.min.apply(null, names.map(function (n) { return parseFloat(n.style.fontSize); }));
+        names.forEach(function (n) { n.style.fontSize = mn + "px"; });
+      }
       const hl = sc.querySelector(".mv-hl");
       if (hl) {
         let hs = 76;
@@ -200,7 +227,10 @@
   function q(sc, sel) { return sc.querySelector(sel); }
 
   function brk(sc, t) {
-    const z = 1 + 0.035 * (t / BREAK);
+    const wave = Math.sin(Math.PI * Math.min(t, BREAK) / BREAK);
+    const z = 1 + 0.03 * wave;
+    const im = q(sc, ".br-photo img");
+    if (im) im.style.transform = "scale(" + (1.02 + 0.06 * wave) + ")";
     q(sc, ".br-head").style.transform = "scale(" + z + ")";
     q(sc, ".br-bar i").style.opacity = 0.35 + 0.65 * Math.abs(Math.cos(t * 4));
     const sides = sc.querySelectorAll(".br-crest");
@@ -299,9 +329,9 @@
     let idx, local;
     const off = HOOK > 0 ? 1 : 0;
     if (t < HOOK) { idx = 0; local = t; }
-    else if (t < HOOK + moves.length * MOVE) { idx = off + Math.floor((t - HOOK) / MOVE); local = (t - HOOK) % MOVE; }
-    else if (TAIL > 0) { idx = scenes.length - 1; local = t - HOOK - moves.length * MOVE; }
-    else { idx = scenes.length - 1; local = MOVE - 0.001; }
+    else if (t < HOOK + cards.length * MOVE) { idx = off + Math.floor((t - HOOK) / MOVE); local = (t - HOOK) % MOVE; }
+    else if (TAIL > 0) { idx = scenes.length - 1; local = t - HOOK - cards.length * MOVE; }
+    else { idx = scenes.length - 1; local = cards.length ? MOVE - 0.001 : t; }
     scenes.forEach(function (sc, i) { sc.classList.toggle("on", i === idx); });
     const sc = scenes[idx];
     const kind = sc.dataset.s;
@@ -312,7 +342,7 @@
   }
 
   window.reelDuration = total;
-  window.reelScenes = scenes.map(function (sc, i) { return { kind: sc.dataset.s, start: sc.dataset.s === "hook" ? 0 : (sc.dataset.s === "move" ? HOOK + (i - (HOOK > 0 ? 1 : 0)) * MOVE : HOOK + moves.length * MOVE) }; });
+  window.reelScenes = scenes.map(function (sc, i) { return { kind: sc.dataset.s, start: sc.dataset.s === "hook" ? 0 : (sc.dataset.s === "move" ? HOOK + (i - (HOOK > 0 ? 1 : 0)) * MOVE : HOOK + cards.length * MOVE) }; });
   window.reelSeek = seek;
 
   function go() {
