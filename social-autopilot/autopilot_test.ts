@@ -436,3 +436,21 @@ Deno.test("höchstens 3 Einzelposts am Tag, nur fixe Wechsel", async () => {
   upsertStory(state, fact({ stage: "done", player_last_name: "Fourth", to_club: "Chelsea" }), item, new Date("2026-12-29T15:00:00Z"));
   assertEquals(breakingDue(state, new Date("2026-12-29T15:30:00Z")), null);
 });
+
+Deno.test("Wappen: Herrenteam statt Frauen- oder Jugendteam, sonst nichts", async () => {
+  const { pickTeam, attachCrests } = await import("./crest.ts");
+  const teams = [
+    { strTeam: "Tottenham Women", strSport: "Soccer", strGender: "Female", strBadge: "w.png" },
+    { strTeam: "Tottenham Hotspur", strSport: "Soccer", strGender: "Male", strBadge: "m.png" },
+  ];
+  assertEquals(pickTeam("Tottenham", teams), "m.png");
+  assertEquals(pickTeam("Tottenham Hotspur", teams), "m.png");
+  assertEquals(pickTeam("Arsenal", teams), null);
+  const state = { seen: {}, stories: {}, posts: [] } as unknown as import("./plan.ts").State;
+  const s = { fact: { from_club: "Hoffenheim", to_club: "Hertha BSC" } } as unknown as import("./plan.ts").Story;
+  let calls = 0;
+  const find = (n: string) => { calls++; return Promise.resolve(n === "Hoffenheim" ? "h.png" : null); };
+  await attachCrests(state, [s, s], find);
+  assertEquals(s.crests, { from: "h.png", to: null });
+  assertEquals(calls, 2);
+});

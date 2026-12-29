@@ -119,13 +119,17 @@
     return '<div class="sbar ' + s.c + '" role="img" aria-label="Status: ' + s.t + '">' + h + "</div>";
   }
 
+  function mark(c) {
+    return c.wappen ? '<img class="crest" src="' + esc(c.wappen) + '" alt="">' : "<b>" + esc(c.kurz) + "</b>";
+  }
+
   function band(von, nach, opts) {
     opts = opts || {};
     const nf = opts.shadeTo ? shade(nach.farbe, 0.8) : nach.farbe;
     return '<div class="band' + (opts.muted ? " muted" : "") + '">' +
-      '<div style="background:' + von.farbe + ";color:" + txt(von.farbe) + '"><b>' + esc(von.kurz) + "</b><span data-fit=\"auto,20\">" + esc(von.name) + "</span></div>" +
+      '<div style="background:' + von.farbe + ";color:" + txt(von.farbe) + '">' + mark(von) + "<span data-fit=\"auto,20\">" + esc(von.name) + "</span></div>" +
       '<div class="ar">' + ic("arrow") + "</div>" +
-      '<div class="to" style="background:' + nf + ";color:" + txt(nf) + '"><span data-fit="auto,20">' + esc(nach.name) + "</span><b>" + esc(nach.kurz) + "</b></div></div>";
+      '<div class="to" style="background:' + nf + ";color:" + txt(nf) + '"><span data-fit="auto,20">' + esc(nach.name) + "</span>" + mark(nach) + "</div></div>";
   }
 
   function fee(a) {

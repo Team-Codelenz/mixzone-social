@@ -413,3 +413,4 @@ ol, ul { list-style: none; }
 .pk.has-ph::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(ellipse at 62% 38%, transparent 55%, rgba(0,0,0,.18) 100%); }
 .pk .ph img { filter: contrast(1.06) saturate(1.08); }
 
+.band .crest { height: calc(var(--bh) * .66); width: calc(var(--bh) * .66); padding: calc(var(--bh) * .09); box-sizing: border-box; background: #fff; border-radius: 50%; object-fit: contain; flex: none; box-shadow: 0 2px 6px rgba(0,0,0,.18); }

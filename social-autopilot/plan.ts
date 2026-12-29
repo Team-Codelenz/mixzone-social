@@ -12,6 +12,7 @@ export interface Story {
   inReel?: boolean;
   feedPostedStage?: Stage | null;
   published?: string;
+  crests?: { from?: string | null; to?: string | null };
 }
 
 export interface PostLog {
@@ -29,6 +30,7 @@ export interface State {
   music?: string[];
   audioProbe?: string;
   statsProbe?: string;
+  crests?: Record<string, { url: string | null; at: string }>;
 }
 
 export interface Limits {

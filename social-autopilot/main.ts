@@ -9,6 +9,7 @@ import { breakingDue, emptyState, isFresh, LIMITS, newItems, prune, recapDue, re
 import { coverData, followData, photoFirst, recapCaption, recapCoverData, reelCaption, reelData, roundupCaption, singleCaption, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import { type Photo, photoFinder } from "./photo.ts";
 import { artistRegion, audioSearch, trending } from "./audio.ts";
+import { attachCrests, crestFinder } from "./crest.ts";
 import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
 
 const env = (name: string) => {
@@ -181,6 +182,7 @@ async function run() {
     return;
   }
 
+  await attachCrests(state, [...stories, ...roundup, ...reel, ...recap, ...weekly, ...(breaking ? [breaking] : []), ...(windowRecap?.deals ?? [])], crestFinder());
   const stamp = now.toISOString().replace(/[:.]/g, "-");
   const findPhoto = photoFinder();
   const plakat = async (s: Story): Promise<[Record<string, unknown>, Photo | null]> => {

@@ -11,6 +11,9 @@
     offiziell: { n: 4, c: "", t: "Official" },
     geplatzt: { n: 0, c: "gep", t: "Called off" }
   };
+  function mark(c) {
+    return c.wappen ? '<img class="crest" src="' + esc(c.wappen) + '" alt="">' : "<b>" + esc(c.kurz) + "</b>";
+  }
   const ARROW = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
   const moves = (D.moves || []).slice(0, D.mode === "countdown" ? 5 : 4);
   const total = HOOK + moves.length * MOVE + OUTRO;
@@ -79,9 +82,9 @@
       (m.spieler.info ? '<p class="mv-pos">' + esc(m.spieler.info) + "</p>" : "") +
       "</div></div>" +
       '<div class="abs mv-band"><div class="band">' +
-      '<div style="background:' + m.von.farbe + ";color:" + txt(m.von.farbe) + '"><b>' + esc(m.von.kurz) + "</b><span>" + esc(m.von.name) + "</span></div>" +
+      '<div style="background:' + m.von.farbe + ";color:" + txt(m.von.farbe) + '">' + mark(m.von) + "<span>" + esc(m.von.name) + "</span></div>" +
       '<div class="ar">' + ARROW + "</div>" +
-      '<div class="to" style="background:' + shade(plate, 0.82) + ";color:" + txt(shade(plate, 0.82)) + '"><span>' + esc(m.nach.name) + "</span><b>" + esc(m.nach.kurz) + "</b></div>" +
+      '<div class="to" style="background:' + shade(plate, 0.82) + ";color:" + txt(shade(plate, 0.82)) + '"><span>' + esc(m.nach.name) + "</span>" + mark(m.nach) + "</div>" +
       "</div></div>" +
       '<div class="abs mv-fee">' + fee + '<span class="cap">' + cap + "</span></div>" +
       '<p class="abs mv-src">Reported by <b>' + esc(m.quelle) + "</b></p>" +
@@ -241,7 +244,10 @@
   const params = new URLSearchParams(location.search);
   const preview = params.get("t");
   if (document.fonts && document.fonts.ready) {
-    Promise.all([document.fonts.load("900 100px 'Schibsted Grotesk'"), document.fonts.load("500 30px 'Schibsted Grotesk'")])
+    const imgs = Array.prototype.map.call(document.querySelectorAll("img"), function (im) {
+      return im.complete ? Promise.resolve() : new Promise(function (res) { im.onload = res; im.onerror = res; });
+    });
+    Promise.all([document.fonts.load("900 100px 'Schibsted Grotesk'"), document.fonts.load("500 30px 'Schibsted Grotesk'")].concat(imgs))
       .catch(function () {})
       .then(function () { return document.fonts.ready; })
       .then(function () {
