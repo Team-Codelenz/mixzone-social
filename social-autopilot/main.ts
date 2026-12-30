@@ -21,7 +21,7 @@ const here = new URL(".", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$
 const templatesDir = env("MIXZONE_TEMPLATES_DIR") ?? `${here}../social-templates`;
 const chrome = env("CHROME_PATH") ?? "google-chrome";
 const maxExtract = Number(env("MIXZONE_MAX_EXTRACT") ?? "12");
-const REEL_AUDIO = "523966117385305";
+const REEL_AUDIOS = ["1068592065620532", "2015615558473529"];
 
 async function loadState(statePath: string): Promise<State> {
   try {
@@ -246,7 +246,8 @@ async function run() {
         const plate = await render(browser, "transfer-plakat-feed.html", "feed", top);
         coverUrl = await d.host.upload(`${stamp}/${name}-cover.jpg`, await reelCover(plate, String((top.nach as { farbe?: string }).farbe ?? "")));
       }
-      const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIO;
+      const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIOS[state.posts.filter((p) => p.format === "reel" || p.format === "countdown").length % REEL_AUDIOS.length];
+      console.log(`${name} audio`, audio);
       try {
         return await d.ig.publish("reel", [url], caption, audio, coverUrl);
       } catch (error) {
