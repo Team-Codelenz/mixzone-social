@@ -570,3 +570,15 @@ Deno.test("Unterligen: Google-News-Treffer bekommen die echte Zeitung als Quelle
   assert(FEEDS.some((f) => f.source === "League Two" && f.publisher));
   assert(FEEDS.some((f) => f.source === "Alan Nixon"));
 });
+
+Deno.test("Foto: Namensvetter werden über die Vereine auseinandergehalten (Aaron Ramsey)", async () => {
+  const { leadImage, plain } = await import("./photo.ts");
+  let query = "";
+  const fetcher = ((url: string) => {
+    query = new URL(url).searchParams.get("gsrsearch") ?? "";
+    return Promise.resolve(new Response(JSON.stringify({ query: { pages: { "1": { index: 1, title: "Aaron Ramsey", description: "Welsh former footballer and manager (born 1990)", pageimage: "wales.jpg" } } } })));
+  }) as unknown as typeof fetch;
+  assertEquals(await leadImage("Aaron Ramsey", fetcher, ["Oxford United", "Bristol City"]), "wales.jpg");
+  assertEquals(query, 'Aaron Ramsey footballer ("Oxford United" OR "Bristol City")');
+  assertEquals(plain("Kenan Yıldız"), "kenan yildiz");
+});

@@ -19,6 +19,10 @@ export function plain(s: string): string {
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
+    .replace(/ı/g, "i")
+    .replace(/ø/g, "o")
+    .replace(/ł/g, "l")
+    .replace(/ß/g, "ss")
     .replace(/[^a-z0-9 ]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -90,12 +94,13 @@ function pages(data: Record<string, unknown>): Record<string, unknown>[] {
   return Object.values(q?.pages ?? {});
 }
 
-export async function leadImage(name: string, fetcher: Fetcher): Promise<string | null> {
+export async function leadImage(name: string, fetcher: Fetcher, clubs: string[] = []): Promise<string | null> {
+  const known = clubs.filter(Boolean).map((c) => `"${c.replace(/"/g, "")}"`);
   const url = "https://en.wikipedia.org/w/api.php?" + new URLSearchParams({
     action: "query",
     format: "json",
     generator: "search",
-    gsrsearch: `${name} footballer`,
+    gsrsearch: known.length ? `${name} footballer (${known.join(" OR ")})` : `${name} footballer`,
     gsrlimit: "3",
     prop: "pageimages|description",
     piprop: "name",
@@ -145,7 +150,7 @@ export function photoFinder(fetcher: Fetcher = fetch, now: () => Date = () => ne
     if (cache.has(key)) return cache.get(key)!;
     let photo: Photo | null = null;
     try {
-      const file = await leadImage(name, fetcher);
+      const file = await leadImage(name, fetcher, [f.from_club ?? "", f.to_club ?? ""]);
       const info = file ? await commonsInfo(file, fetcher) : null;
       photo = info && acceptable(info, now()) ? toPhoto(info) : null;
       console.log("photo", name, file ?? "-", photo ? "ok" : "skip");
