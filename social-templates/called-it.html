@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mixzone: Called it, 1080x1920</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mixzone.css">
+<link rel="stylesheet" href="mixzone-extra.css">
+<style>
+.ci-bar svg { width: 54px; height: 54px; stroke: #fff; stroke-width: 4.5; fill: none; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ci-av { position: absolute; left: 50%; top: 270px; width: 400px; height: 400px; margin-left: -200px; }
+.ci-ph { width: 400px; height: 400px; border-radius: 50%; overflow: hidden; border: 8px solid #fff; box-shadow: 0 20px 50px rgba(0,0,0,.45); background: #fff; display: flex; align-items: center; justify-content: center; }
+.ci-ph img.face { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; display: block; }
+.ci-ph.crest img { width: 70%; height: 70%; object-fit: contain; }
+.ci-ph b { font-weight: 900; font-size: 110px; color: #fff; }
+.ci-bd { position: absolute; right: 6px; bottom: 6px; width: 128px; height: 128px; border: 6px solid var(--ink); box-shadow: 0 8px 20px rgba(0,0,0,.4); background: #fff; }
+.ci-bd b { font-size: 36px; color: var(--ink); }
+.ci-fn { position: absolute; left: 60px; right: 60px; top: 712px; text-align: center; font-weight: 600; font-size: 52px; color: rgba(255,255,255,.8); white-space: nowrap; }
+.ci-ln { position: absolute; left: 40px; right: 40px; top: 770px; text-align: center; font-weight: 900; font-size: 140px; line-height: .9; letter-spacing: -.04em; text-transform: uppercase; white-space: nowrap; }
+.ci-to { position: absolute; left: 60px; right: 60px; top: 912px; text-align: center; font-weight: 700; font-size: 50px; white-space: nowrap; }
+.ci-to em { font-style: normal; color: var(--o); }
+.ci-tl { position: absolute; left: 90px; right: 90px; top: 1010px; height: 470px; }
+.ci-rail { position: absolute; left: 44px; top: 156px; width: 8px; height: 168px; background: rgba(255,255,255,.22); border-radius: 4px; transform-origin: top center; }
+.ci-rail i { position: absolute; left: 0; top: 0; width: 8px; height: 100%; background: var(--o); border-radius: 4px; transform-origin: top center; }
+.ci-step { position: absolute; left: 0; right: 0; height: 180px; display: flex; align-items: center; gap: 36px; }
+.ci-step.s1 { top: 10px; }
+.ci-step.s2 { top: 290px; }
+.ci-dot { width: 96px; height: 96px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; }
+.s1 .ci-dot { background: transparent; box-shadow: inset 0 0 0 8px rgba(255,255,255,.55); }
+.s1 .ci-dot i { width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.55); }
+.s2 .ci-dot { background: var(--o); }
+.s2 .ci-dot svg { width: 56px; height: 56px; stroke: #fff; stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ci-txt { min-width: 0; flex: 1; }
+.ci-k { font-weight: 900; font-size: 58px; letter-spacing: .02em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+.s1 .ci-k { color: rgba(255,255,255,.62); }
+.s2 .ci-k { color: var(--o); }
+.ci-d { margin-top: 12px; font-weight: 600; font-size: 40px; color: rgba(255,255,255,.75); white-space: nowrap; }
+.ci-fee { flex: none; font-weight: 900; font-size: 64px; letter-spacing: -.03em; }
+.ci-stamp { position: absolute; left: 50%; top: 1530px; transform: translateX(-50%); white-space: nowrap; padding: 22px 44px 24px; border: 6px solid var(--o); border-radius: 18px; font-weight: 900; font-size: 60px; letter-spacing: .01em; text-transform: uppercase; color: #fff; }
+.ci-stamp em { font-style: normal; color: var(--o); }
+</style>
+<script>
+const DATA = {
+  player: { first: "Tomás", last: "Varga" },
+  foto: null,
+  to: { kurz: "FCN", name: "FC Nordhafen", farbe: "#1C3F8C" },
+  rumour: { date: "12 Jan" },
+  done: { date: "28 Jan", fee: 64, loan: false },
+  days: 16
+};
+</script>
+</head>
+<body>
+<div class="mz" id="mz"></div>
+<script src="mixzone-anim.js"></script>
+<script>
+(async function () {
+  const D = window.MIXZONE_DATA || DATA;
+  const { esc, fee, ease, pop, crest, fit, ready } = MZ;
+  const check = '<svg viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></svg>';
+  const face = D.foto && D.foto.url
+    ? '<div class="ci-ph"><img class="face" src="' + esc(D.foto.url) + '" alt=""></div><div class="cr ci-bd' + (D.to.wappen ? " has" : "") + '">' + crest(D.to) + '</div>'
+    : '<div class="ci-ph' + (D.to.wappen ? " crest" : "") + '" style="' + (D.to.wappen ? "" : "background:" + esc(D.to.farbe)) + '">' + crest(D.to) + '</div>';
+  const price = D.done.loan ? "Loan" : D.done.fee ? fee(D.done.fee) : "";
+  document.getElementById("mz").innerHTML =
+    '<div class="mz-bar ci-bar">' + check + '<span>Called it</span></div>'
+    + '<div class="ci-av">' + face + '</div>'
+    + (D.player.first ? '<p class="ci-fn">' + esc(D.player.first) + '</p>' : '')
+    + '<h1 class="ci-ln">' + esc(D.player.last) + '</h1>'
+    + '<p class="ci-to">to <em>' + esc(D.to.name) + '</em></p>'
+    + '<div class="ci-tl"><div class="ci-rail"><i></i></div>'
+    + '<div class="ci-step s1"><div class="ci-dot"><i></i></div><div class="ci-txt"><p class="ci-k">Rumour</p><p class="ci-d">' + esc(D.rumour.date) + ' · on Mixzone</p></div></div>'
+    + '<div class="ci-step s2"><div class="ci-dot">' + check + '</div><div class="ci-txt"><p class="ci-k">Done deal</p><p class="ci-d">' + esc(D.done.date) + '</p></div>' + (price ? '<p class="ci-fee">' + esc(price) + '</p>' : '') + '</div>'
+    + '</div>'
+    + '<p class="ci-stamp">On it <em>' + D.days + (D.days === 1 ? " day" : " days") + '</em> early</p>'
+    + '<div class="mz-foot"><div class="lg"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div>' + (D.foto ? '<p>' + esc(D.foto.credit || "Photo: Wikimedia Commons") + '</p>' : '<p>Transfer news. Every window.</p>') + '</div>';
+  await document.fonts.ready;
+  const problems = [];
+  for (const sel of [".ci-ln", ".ci-fn", ".ci-to", ".mz-foot p"]) { const el = document.querySelector(sel); if (el && !fit(el, null, 24)) problems.push("too long " + sel); }
+  const av = document.querySelector(".ci-av"), fn = document.querySelector(".ci-fn"), ln = document.querySelector(".ci-ln"), to = document.querySelector(".ci-to");
+  const bar = document.querySelector(".mz-bar"), s1 = document.querySelector(".s1"), s2 = document.querySelector(".s2"), rail = document.querySelector(".ci-rail i");
+  const stamp = document.querySelector(".ci-stamp"), foot = document.querySelector(".mz-foot");
+  function seek(t) {
+    bar.style.transform = "scaleX(" + ease(t / 0.5) + ")";
+    av.style.opacity = ease((t - 0.3) / 0.4);
+    av.style.transform = "scale(" + (t < 0.3 ? 0.4 : pop((t - 0.3) / 0.5)) + ")";
+    for (const [el, d] of [[fn, 0.7], [ln, 0.8], [to, 1.0]]) { if (!el) continue; el.style.opacity = ease((t - d) / 0.35); el.style.transform = "translateY(" + 30 * (1 - ease((t - d) / 0.35)) + "px)"; }
+    s1.style.opacity = ease((t - 1.6) / 0.35);
+    s1.style.transform = "translateX(" + -60 * (1 - ease((t - 1.6) / 0.35)) + "px)";
+    rail.style.transform = "scaleY(" + ease((t - 2.1) / 0.8) + ")";
+    s2.style.opacity = ease((t - 2.8) / 0.3);
+    s2.style.transform = "scale(" + (t < 2.8 ? 0.6 : pop((t - 2.8) / 0.45)) + ")";
+    stamp.style.opacity = ease((t - 3.6) / 0.25);
+    stamp.style.transform = "translateX(-50%) scale(" + (t < 3.6 ? 1.6 : 1.6 - 0.6 * ease((t - 3.6) / 0.3)) + ") rotate(" + (-3 * ease((t - 3.6) / 0.3)) + "deg)";
+    foot.style.opacity = ease((t - 4.0) / 0.5);
+  }
+  await ready(seek, 10, problems);
+})();
+</script>
+</body>
+</html>

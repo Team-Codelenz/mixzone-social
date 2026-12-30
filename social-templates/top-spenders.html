@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mixzone: Biggest spenders, 1080x1920</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mixzone.css">
+<link rel="stylesheet" href="mixzone-extra.css">
+<style>
+.sp-list { position: absolute; left: 50px; right: 50px; top: 490px; }
+.sp-row { position: absolute; left: 0; right: 0; height: 196px; }
+.sp-rank { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 70px; text-align: center; font-weight: 900; font-size: 72px; letter-spacing: -.04em; color: rgba(255,255,255,.4); }
+.sp-row.first .sp-rank { color: var(--o); }
+.sp-row .cr { position: absolute; left: 92px; top: 50%; margin-top: -62px; width: 124px; height: 124px; box-shadow: 0 10px 26px rgba(0,0,0,.35); }
+.sp-row .cr b { font-size: 34px; }
+.sp-body { position: absolute; left: 248px; right: 0; top: 30px; }
+.sp-top { display: flex; align-items: baseline; gap: 20px; }
+.sp-club { flex: 1; min-width: 0; font-weight: 900; font-size: 50px; line-height: 1; text-transform: uppercase; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; }
+.sp-sum { flex: none; font-weight: 900; font-size: 56px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.sp-row.first .sp-sum { color: var(--o); }
+.sp-track { margin-top: 18px; height: 22px; border-radius: 11px; background: rgba(255,255,255,.1); overflow: hidden; }
+.sp-fill { height: 100%; border-radius: 11px; background: rgba(255,255,255,.75); transform-origin: left center; }
+.sp-row.first .sp-fill { background: var(--o); }
+.sp-buys { margin-top: 16px; font-weight: 600; font-size: 30px; color: rgba(255,255,255,.66); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+<script>
+const DATA = {
+  label: "January window",
+  week: "Week 3",
+  clubs: [
+    { club: { kurz: "FCN", name: "FC Nordhafen", farbe: "#1C3F8C" }, total: 142, buys: ["Varga €64M", "Lund €48M", "Sousa €30M"] },
+    { club: { kurz: "ALB", name: "Albion Park", farbe: "#6A1B9A" }, total: 96, buys: ["Okafor €31M", "Reyes €35M", "Kim €30M"] },
+    { club: { kurz: "CAS", name: "Castellón Real", farbe: "#C62828" }, total: 71, buys: ["Ferrer €71M"] },
+    { club: { kurz: "WES", name: "Westbridge United", farbe: "#4E342E" }, total: 54, buys: ["Duarte-Mendes €18M", "Adeyemi €36M"] },
+    { club: { kurz: "KIN", name: "Kingsford", farbe: "#01579B" }, total: 38, buys: ["Haddad €12M", "Novak €26M"] }
+  ]
+};
+</script>
+</head>
+<body>
+<div class="mz" id="mz"></div>
+<script src="mixzone-anim.js"></script>
+<script>
+(async function () {
+  const D = window.MIXZONE_DATA || DATA;
+  const { esc, fee, ease, pop, crest, fit, ready } = MZ;
+  const clubs = D.clubs.slice(0, 5);
+  const max = Math.max(...clubs.map((c) => c.total), 1);
+  let html = '<div class="mz-bar"><i></i><span>' + esc(D.label) + ' · ' + esc(D.week) + '</span></div>'
+    + '<h1 class="mz-head">Biggest <em>spenders</em></h1>'
+    + '<p class="mz-sub">Done deals with a reported fee, loans excluded</p>'
+    + '<div class="sp-list">';
+  clubs.forEach((c, i) => {
+    html += '<div class="sp-row' + (i === 0 ? " first" : "") + '" style="top:' + (i * 208) + 'px">'
+      + '<p class="sp-rank">' + (i + 1) + '</p>'
+      + '<div class="cr' + (c.club.wappen ? " has" : "") + '" style="background:' + esc(c.club.farbe) + '">' + crest(c.club) + '</div>'
+      + '<div class="sp-body"><div class="sp-top"><p class="sp-club">' + esc(c.club.name) + '</p><p class="sp-sum" data-v="' + c.total + '">€0M</p></div>'
+      + '<div class="sp-track"><div class="sp-fill" style="width:' + (100 * c.total / max).toFixed(1) + '%"></div></div>'
+      + '<p class="sp-buys">' + c.buys.map(esc).join(" · ") + '</p></div></div>';
+  });
+  html += '</div><div class="mz-foot"><div class="lg"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div><p>Fees as reported, converted to euros</p></div>';
+  document.getElementById("mz").innerHTML = html;
+  await document.fonts.ready;
+  const problems = [];
+  if (clubs.length < 3) problems.push("too few clubs");
+  fit(document.querySelector(".mz-head"), 1000, 60);
+  fit(document.querySelector(".mz-sub"), 960, 26);
+  document.querySelectorAll(".sp-sum").forEach((el) => { el.textContent = fee(Number(el.dataset.v)); });
+  for (const el of document.querySelectorAll(".sp-club")) if (!fit(el, el.clientWidth, 26)) problems.push("too long " + el.textContent);
+  const bar = document.querySelector(".mz-bar"), head = document.querySelector(".mz-head"), sub = document.querySelector(".mz-sub");
+  const rows = [...document.querySelectorAll(".sp-row")].reverse(), foot = document.querySelector(".mz-foot");
+  const R0 = 1.0, STEP = 0.55;
+  function seek(t) {
+    bar.style.transform = "scaleX(" + ease(t / 0.5) + ")";
+    head.style.opacity = ease((t - 0.3) / 0.4);
+    head.style.transform = "translateY(" + 40 * (1 - ease((t - 0.3) / 0.4)) + "px)";
+    sub.style.opacity = ease((t - 0.6) / 0.4);
+    rows.forEach((r, i) => {
+      const s = R0 + i * STEP, first = r.classList.contains("first");
+      r.style.opacity = ease((t - s) / 0.3);
+      r.style.transform = "translateY(" + 50 * (1 - ease((t - s) / 0.35)) + "px)" + (first && t >= s ? " scale(" + pop((t - s) / 0.5) + ")" : "");
+      r.querySelector(".sp-fill").style.transform = "scaleX(" + ease((t - s - 0.15) / 0.6) + ")";
+      const sum = r.querySelector(".sp-sum");
+      sum.textContent = fee(Number(sum.dataset.v) * ease((t - s - 0.15) / 0.6));
+    });
+    foot.style.opacity = ease((t - (R0 + rows.length * STEP + 0.2)) / 0.5);
+  }
+  await ready(seek, R0 + rows.length * STEP + 6, problems);
+})();
+</script>
+</body>
+</html>

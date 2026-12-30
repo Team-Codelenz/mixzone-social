@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mixzone: Deadline Day, 1080x1920</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mixzone.css">
+<link rel="stylesheet" href="mixzone-extra.css">
+<style>
+.dd-clock { position: absolute; left: 0; right: 0; top: 245px; text-align: center; font-weight: 900; font-size: 64px; letter-spacing: .04em; color: rgba(255,255,255,.85); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dd-clock em { font-style: normal; color: var(--o); }
+.dd-head { top: 330px; font-size: 128px; }
+.dd-sub { top: 465px; }
+.dd-list { position: absolute; left: 50px; right: 50px; top: 545px; }
+.dd-row { position: absolute; left: 0; right: 0; height: 104px; display: flex; align-items: center; gap: 22px; padding: 0 26px 0 18px; border-radius: 22px; background: rgba(255,255,255,.07); }
+.dd-row .cr { width: 72px; height: 72px; }
+.dd-row .cr b { font-size: 22px; }
+.dd-arrow { width: 26px; height: 26px; flex: none; stroke: rgba(255,255,255,.55); stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dd-who { flex: 1; min-width: 0; }
+.dd-name { font-weight: 900; font-size: 44px; line-height: 1; text-transform: uppercase; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; }
+.dd-club { margin-top: 8px; font-weight: 600; font-size: 28px; color: rgba(255,255,255,.66); white-space: nowrap; overflow: hidden; }
+.dd-fee { flex: none; font-weight: 900; font-size: 44px; letter-spacing: -.02em; }
+.dd-fee.loan { font-size: 30px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: rgba(255,255,255,.7); padding: 10px 18px; border: 3px solid rgba(255,255,255,.35); border-radius: 14px; }
+.dd-row.new { background: rgba(255,82,33,.18); box-shadow: inset 0 0 0 4px var(--o); }
+.dd-new { position: absolute; left: -10px; top: -18px; background: var(--o); color: #fff; font-weight: 900; font-size: 22px; letter-spacing: .12em; padding: 6px 14px; border-radius: 10px; }
+.dd-more { position: absolute; left: 0; right: 0; text-align: center; font-weight: 700; font-size: 36px; color: rgba(255,255,255,.7); white-space: nowrap; }
+.dd-count { position: absolute; left: 0; right: 0; bottom: 230px; text-align: center; white-space: nowrap; }
+.dd-count b { font-weight: 900; font-size: 120px; letter-spacing: -.04em; color: var(--o); vertical-align: middle; }
+.dd-count span { font-weight: 900; font-size: 44px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.75); vertical-align: middle; margin-left: 22px; }
+</style>
+<script>
+const DATA = {
+  label: "Deadline Day",
+  time: "18:00",
+  deals: [
+    { name: "Varga", from: { kurz: "SPA", farbe: "#B8202E" }, to: { kurz: "FCN", name: "FC Nordhafen", farbe: "#1C3F8C" }, fee: 64, loan: false, neu: true },
+    { name: "Okafor", from: { kurz: "RIV", farbe: "#2E7D32" }, to: { kurz: "ALB", name: "Albion Park", farbe: "#6A1B9A" }, fee: 31, loan: false, neu: true },
+    { name: "Lindqvist", from: { kurz: "NOR", farbe: "#0D47A1" }, to: { kurz: "CAS", name: "Castellón Real", farbe: "#C62828" }, fee: null, loan: true, neu: false },
+    { name: "Duarte-Mendes", from: { kurz: "POR", farbe: "#1B5E20" }, to: { kurz: "WES", name: "Westbridge United", farbe: "#4E342E" }, fee: 18, loan: false, neu: false },
+    { name: "Haddad", from: { kurz: "MAR", farbe: "#880E4F" }, to: { kurz: "KIN", name: "Kingsford", farbe: "#01579B" }, fee: 12, loan: false, neu: false },
+    { name: "Petrov", from: { kurz: "SOF", farbe: "#37474F" }, to: { kurz: "AUR", name: "Aurora FC", farbe: "#F9A825" }, fee: 9, loan: false, neu: false },
+    { name: "Mbeki", from: { kurz: "CAP", farbe: "#006064" }, to: { kurz: "RIV", name: "Riverside", farbe: "#2E7D32" }, fee: null, loan: true, neu: false }
+  ],
+  total: 11,
+  more: 4
+};
+</script>
+</head>
+<body>
+<div class="mz" id="mz"></div>
+<script src="mixzone-anim.js"></script>
+<script>
+(async function () {
+  const D = window.MIXZONE_DATA || DATA;
+  const { esc, fee, ease, pop, crest, fit, ready } = MZ;
+  const arrow = '<svg class="dd-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg>';
+  const box = (c) => '<div class="cr' + (c && c.wappen ? " has" : "") + '" style="background:' + esc(c ? c.farbe : "#333") + '">' + crest(c) + '</div>';
+  const shown = D.deals.slice(0, 7);
+  const ROW = 118;
+  let html = '<div class="mz-bar"><i></i><span>' + esc(D.label) + '</span></div>'
+    + '<p class="dd-clock">Live · <em>' + esc(D.time) + '</em> UK</p>'
+    + '<h1 class="mz-head dd-head">Done <em>so far</em></h1>'
+    + '<p class="mz-sub dd-sub">Every confirmed deal of the day</p>'
+    + '<div class="dd-list">';
+  shown.forEach((d, i) => {
+    const price = d.loan ? '<p class="dd-fee loan">Loan</p>' : d.fee ? '<p class="dd-fee">' + esc(fee(d.fee)) + '</p>' : '<p class="dd-fee loan">Undisclosed</p>';
+    html += '<div class="dd-row' + (d.neu ? " new" : "") + '" style="top:' + (i * ROW) + 'px">' + (d.neu ? '<span class="dd-new">NEW</span>' : '')
+      + box(d.from) + arrow + box(d.to)
+      + '<div class="dd-who"><p class="dd-name">' + esc(d.name) + '</p><p class="dd-club">to ' + esc(d.to.name) + '</p></div>' + price + '</div>';
+  });
+  if (D.more > 0) html += '<p class="dd-more" style="top:' + (shown.length * ROW + 12) + 'px">+ ' + D.more + ' more in the caption</p>';
+  html += '</div>'
+    + '<p class="dd-count"><b>0</b><span>' + (D.total === 1 ? "deal today" : "deals today") + '</span></p>'
+    + '<div class="mz-foot"><div class="lg"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div><p>Fees as reported, in euros</p></div>';
+  document.getElementById("mz").innerHTML = html;
+  await document.fonts.ready;
+  const problems = [];
+  if (!shown.length) problems.push("no deals");
+  for (const el of document.querySelectorAll(".dd-name, .dd-club")) if (!fit(el, el.clientWidth, 20)) problems.push("too long " + el.textContent);
+  fit(document.querySelector(".dd-head"), 1000, 60);
+  const bar = document.querySelector(".mz-bar"), clock = document.querySelector(".dd-clock"), head = document.querySelector(".dd-head"), sub = document.querySelector(".dd-sub");
+  const rows = [...document.querySelectorAll(".dd-row")], more = document.querySelector(".dd-more"), count = document.querySelector(".dd-count"), num = count.querySelector("b"), foot = document.querySelector(".mz-foot");
+  const R0 = 1.2, STEP = 0.38;
+  const T_COUNT = R0 + rows.length * STEP + 0.3;
+  function seek(t) {
+    bar.style.transform = "scaleX(" + ease(t / 0.5) + ")";
+    clock.style.opacity = ease((t - 0.3) / 0.3) * (t > 0.6 ? 0.75 + 0.25 * Math.cos((t - 0.6) * 6) : 1);
+    head.style.opacity = ease((t - 0.35) / 0.4);
+    head.style.transform = "translateY(" + 40 * (1 - ease((t - 0.35) / 0.4)) + "px)";
+    sub.style.opacity = ease((t - 0.7) / 0.4);
+    rows.forEach((r, i) => {
+      const s = R0 + i * STEP;
+      r.style.opacity = ease((t - s) / 0.3);
+      r.style.transform = "translateX(" + 120 * (1 - ease((t - s) / 0.35)) + "px) scale(" + (r.classList.contains("new") && t >= s ? pop((t - s) / 0.45) : 1) + ")";
+    });
+    if (more) more.style.opacity = ease((t - (R0 + rows.length * STEP)) / 0.3);
+    count.style.opacity = ease((t - T_COUNT) / 0.3);
+    num.textContent = Math.round(D.total * ease((t - T_COUNT) / 1.0));
+    foot.style.opacity = ease((t - T_COUNT - 0.4) / 0.5);
+  }
+  await ready(seek, T_COUNT + 6, problems);
+})();
+</script>
+</body>
+</html>

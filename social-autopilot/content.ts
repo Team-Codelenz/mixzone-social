@@ -1,5 +1,5 @@
 import type { Stage, TransferFact } from "./extract.ts";
-import type { BestXi, Countdown, Line, Story } from "./plan.ts";
+import type { BestXi, Countdown, DeadlineDay, Line, Spenders, Story } from "./plan.ts";
 import type { Photo } from "./photo.ts";
 
 const STUFE: Record<Stage, string> = {
@@ -441,6 +441,107 @@ export function xiCaption(xi: BestXi): string {
     [...new Set(["#TransferNews", "#DoneDeal", "#BestXI", "#Football", ...all.map((st) => clubTag(st.fact.to_club)).filter((t): t is string => !!t)])].slice(0, 10).join(" "),
   ];
   return lines.join("\n").replace(/  +/g, " ");
+}
+
+function shortDate(d: Date): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", day: "numeric", month: "short" }).format(d);
+}
+
+function clubBox(name: string, given: string | null, crest: string | null | undefined): Record<string, unknown> {
+  return { kurz: clubCode(name), name, farbe: clubColor(name, given), wappen: crest ?? null };
+}
+
+function feeText(f: TransferFact): string {
+  return f.is_loan ? "Loan" : f.fee_millions ? `€${Math.round(f.fee_millions)}M` : "Undisclosed";
+}
+
+export function calledData(s: Story, days: number, photo: Photo, now: Date): Record<string, unknown> {
+  const f = s.fact;
+  return {
+    player: { first: f.player_first_name ?? "", last: f.player_last_name },
+    foto: { url: photo.url, credit: photo.credit },
+    to: clubBox(f.to_club!, f.to_color, s.crests?.to),
+    rumour: { date: shortDate(new Date(s.rumourAt!)) },
+    done: { date: shortDate(now), fee: f.is_loan ? null : f.fee_millions, loan: f.is_loan },
+    days,
+  };
+}
+
+export function calledCaption(s: Story, days: number): string {
+  const f = s.fact;
+  const name = fullName(f);
+  const fee = f.is_loan ? "Loan deal." : f.fee_millions ? `Reported fee: €${Math.round(f.fee_millions)}M.` : "";
+  return [
+    `✅ CALLED IT: ${name.toUpperCase()} TO ${f.to_club!.toUpperCase()} 🚨`,
+    `We had it as a rumour ${days} days ago. Now it's done.`,
+    searchLine([s]),
+    "",
+    [f.summary, fee].filter(Boolean).join(" "),
+    `Reported by ${s.source}. Summary by Mixzone.`,
+    "",
+    "Turn on notifications so you hear it first next time.",
+    FOLLOW,
+    "",
+    [...new Set(["#DoneDeal", "#TransferNews", clubTag(f.to_club), clubTag(f.from_club), "#foryou"].filter((t): t is string => !!t))].join(" "),
+  ].join("\n");
+}
+
+export function deadlineData(dd: DeadlineDay): Record<string, unknown> {
+  const shown = dd.deals.slice(0, 7);
+  return {
+    label: "Deadline Day",
+    time: `${String(dd.slot - 1).padStart(2, "0")}:00`,
+    total: dd.deals.length,
+    more: dd.deals.length - shown.length,
+    deals: shown.map((s) => ({
+      name: s.fact.player_last_name,
+      from: s.fact.from_club ? clubBox(s.fact.from_club, s.fact.from_color, s.crests?.from) : { kurz: "?", name: "", farbe: "#3A3F47", wappen: null },
+      to: clubBox(s.fact.to_club!, s.fact.to_color, s.crests?.to),
+      fee: s.fact.is_loan ? null : s.fact.fee_millions,
+      loan: s.fact.is_loan,
+      neu: dd.fresh.has(s.key),
+    })),
+  };
+}
+
+export function deadlineCaption(dd: DeadlineDay): string {
+  return [
+    `🚨⏰ DEADLINE DAY: ${dd.deals.length} DONE DEALS SO FAR`,
+    `Every confirmed move of the day, as of ${String(dd.slot - 1).padStart(2, "0")}:00 UK time.`,
+    "",
+    ...dd.deals.map((s) => `✅ ${fullName(s.fact)} · ${s.fact.from_club ?? "?"} → ${s.fact.to_club} · ${feeText(s.fact)}`),
+    "",
+    "Fees as reported, converted to euros.",
+    FOLLOW,
+    "",
+    [...new Set(["#DeadlineDay", "#TransferNews", "#DoneDeal", ...dd.deals.map((s) => clubTag(s.fact.to_club)).filter((t): t is string => !!t)])].slice(0, 8).join(" "),
+  ].join("\n");
+}
+
+export function spendersData(sp: Spenders): Record<string, unknown> {
+  return {
+    label: sp.window.name,
+    week: `Week ${sp.week}`,
+    clubs: sp.clubs.map((c) => ({
+      club: clubBox(c.name, null, c.buys.find((b) => b.crests?.to)?.crests?.to),
+      total: c.total,
+      buys: c.buys.slice(0, 3).map((b) => `${b.fact.player_last_name} €${Math.round(b.fact.fee_millions ?? 0)}M`),
+    })),
+  };
+}
+
+export function spendersCaption(sp: Spenders): string {
+  return [
+    `💰 BIGGEST SPENDERS: ${sp.window.name.toUpperCase()}, WEEK ${sp.week}`,
+    "",
+    ...sp.clubs.map((c, i) => `${i + 1}. ${c.name} · €${c.total}M (${c.buys.map((b) => b.fact.player_last_name).join(", ")})`),
+    "",
+    "Done deals with a reported fee, loans excluded. Fees as reported, converted to euros.",
+    "Is your club on the list?",
+    FOLLOW,
+    "",
+    [...new Set(["#TransferNews", "#TransferWindow", ...sp.clubs.map((c) => clubTag(c.name)).filter((t): t is string => !!t)])].slice(0, 8).join(" "),
+  ].join("\n");
 }
 
 export function countdownReelData(cd: Countdown, now: Date): Record<string, unknown> {

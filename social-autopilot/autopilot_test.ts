@@ -688,3 +688,85 @@ Deno.test("Most expensive XI: widersprüchliche Ablösen, geplatzte Wechsel und 
   assertEquals(fwd.filter((x) => x.startsWith("Fwd0")).length, 1);
   assert(fwd.includes("Steady 82"));
 });
+
+Deno.test("Called it: nur wenn wir das Gerücht selbst gepostet haben, ab 2 Tagen, höchstens 2 am Tag", async () => {
+  const { calledDays, calledOpen } = await import("./plan.ts");
+  const { calledCaption } = await import("./content.ts");
+  const state = emptyState();
+  const r = upsertStory(state, fact({ stage: "rumour" }), item, new Date("2027-01-12T10:00:00Z"));
+  const quiet = upsertStory(state, fact({ player_last_name: "Quiet", stage: "rumour" }), item, new Date("2027-01-12T10:00:00Z"));
+  state.posts.push({ at: "2027-01-12T10:05:00Z", format: "reel", keys: [r.key], mediaId: "m" });
+  const now = new Date("2027-01-28T15:00:00Z");
+  const done = upsertStory(state, fact({ stage: "done", fee_millions: 64 }), item, now);
+  assertEquals(done.rumourAt, "2027-01-12T10:05:00Z");
+  assertEquals(calledDays(done, now), 16);
+  const quietDone = upsertStory(state, fact({ player_last_name: "Quiet", stage: "done" }), item, now);
+  assertEquals(quiet.key, quietDone.key);
+  assertEquals(calledDays(quietDone, now), null);
+  const fast = { ...done, rumourAt: "2027-01-27T20:00:00Z" };
+  assertEquals(calledDays(fast, now), null);
+  assert(calledCaption(done, 16).includes("16 days ago"));
+  assert(calledOpen(state, now));
+  state.posts.push({ at: "2027-01-28T09:00:00Z", format: "called", keys: [], mediaId: "a" }, { at: "2027-01-28T11:00:00Z", format: "called", keys: [], mediaId: "b" });
+  assertEquals(calledOpen(state, now), false);
+});
+
+Deno.test("Deadline Day: nur an Deadline-Tagen, je Zeitfenster einmal, neue Wechsel markiert", async () => {
+  const { deadlineDue } = await import("./plan.ts");
+  const { deadlineData, deadlineCaption } = await import("./content.ts");
+  const state = emptyState();
+  const add = (last: string, at: string, extra: Partial<TransferFact> = {}) => upsertStory(state, fact({ player_last_name: last, to_club: `Club ${last}`, stage: "done", ...extra }), item, new Date(at));
+  add("A", "2027-02-01T09:00:00Z");
+  add("B", "2027-02-01T10:00:00Z", { is_loan: true, fee_millions: null });
+  add("C", "2027-02-01T11:00:00Z");
+  add("Rum", "2027-02-01T11:00:00Z", { stage: "rumour" });
+  add("Old", "2027-01-31T11:00:00Z");
+  assertEquals(deadlineDue(state, new Date("2027-01-31T15:00:00Z")), null);
+  assertEquals(deadlineDue(state, new Date("2027-02-01T12:00:00Z")), null);
+  const first = deadlineDue(state, new Date("2027-02-01T14:10:00Z"))!;
+  assertEquals(first.slot, 15);
+  assertEquals(first.deals.map((s) => s.fact.player_last_name).sort(), ["A", "B", "C"]);
+  assertEquals(first.fresh.size, 0);
+  state.posts.push({ at: "2027-02-01T14:10:00Z", format: "deadline", keys: first.deals.map((s) => s.key), mediaId: "d1" });
+  assertEquals(deadlineDue(state, new Date("2027-02-01T16:00:00Z")), null);
+  add("D", "2027-02-01T16:30:00Z", { fee_millions: 90 });
+  const second = deadlineDue(state, new Date("2027-02-01T18:05:00Z"))!;
+  assertEquals(second.slot, 19);
+  assertEquals(second.deals[0].fact.player_last_name, "D");
+  assertEquals([...second.fresh].length, 1);
+  const data = deadlineData(second) as { time: string; total: number; deals: { neu: boolean; loan: boolean }[] };
+  assertEquals(data.time, "18:00");
+  assertEquals(data.total, 4);
+  assert(data.deals[0].neu);
+  assert(deadlineCaption(second).includes("Loan"));
+});
+
+Deno.test("Biggest spenders: sonntags im Fenster, Vereine zusammengefasst, Leihen und Widersprüche raus", async () => {
+  const { spendersDue, clubKey } = await import("./plan.ts");
+  const { spendersCaption } = await import("./content.ts");
+  assertEquals(clubKey("Man Utd"), clubKey("Manchester United"));
+  assertEquals(clubKey("Brighton & Hove Albion"), clubKey("Brighton"));
+  const state = emptyState();
+  const at = new Date("2027-01-10T12:00:00Z");
+  const add = (last: string, to: string, fee: number, extra: Partial<TransferFact> = {}, source = "BBC Sport") => {
+    const s = upsertStory(state, fact({ player_last_name: last, to_club: to, fee_millions: fee, fee_currency: "EUR", stage: "done", ...extra }), { ...item, source }, at);
+    state.deals ??= {};
+    state.deals[s.key] = { ...s, fact: { ...s.fact } };
+  };
+  add("A", "Manchester United", 50);
+  add("B", "Man Utd", 30);
+  add("C", "Liverpool", 70);
+  add("D", "Arsenal", 40);
+  add("E", "Arsenal", 25, { is_loan: true });
+  add("F", "Chelsea", 100, {}, "Sky Sports");
+  add("F", "Chelsea", 40, {}, "BBC Sport");
+  assertEquals(spendersDue(state, new Date("2027-01-16T18:00:00Z")), null);
+  assertEquals(spendersDue(state, new Date("2027-01-17T10:00:00Z")), null);
+  const sp = spendersDue(state, new Date("2027-01-17T17:30:00Z"))!;
+  assertEquals(sp.week, 3);
+  assertEquals(sp.clubs.map((c) => `${c.name} ${c.total}`), ["Manchester United 80", "Liverpool 70", "Arsenal 40"]);
+  assert(spendersCaption(sp).includes("1. Manchester United · €80M"));
+  state.posts.push({ at: "2027-01-17T17:30:00Z", format: "spenders", keys: [], mediaId: "s" });
+  assertEquals(spendersDue(state, new Date("2027-01-17T19:00:00Z")), null);
+  assertEquals(spendersDue(state, new Date("2027-02-07T18:00:00Z")), null);
+});

@@ -15,11 +15,12 @@ export interface Story {
   published?: string;
   crests?: { from?: string | null; to?: string | null };
   fees?: Record<string, number>;
+  rumourAt?: string;
 }
 
 export interface PostLog {
   at: string;
-  format: "story" | "carousel" | "reel" | "feed" | "recap" | "window" | "weekly" | "daily" | "countdown" | "xi";
+  format: "story" | "carousel" | "reel" | "feed" | "recap" | "window" | "weekly" | "daily" | "countdown" | "xi" | "called" | "deadline" | "spenders";
   keys: string[];
   mediaId: string;
 }
@@ -165,6 +166,11 @@ export function upsertStory(state: State, fact: TransferFact, item: NewsItem, no
     inRoundup: prev ? prev.inRoundup && prev.fact.stage === fact.stage : false,
   };
   if (Object.keys(fees).length) story.fees = fees;
+  const wasRumour = prev && (prev.fact.stage === "rumour" || prev.fact.stage === "negotiation");
+  const nowDone = fact.stage === "done" || fact.stage === "confirmed";
+  const firstPost = state.posts.filter((p) => p.keys.includes(key)).map((p) => p.at).sort()[0];
+  if (prev?.rumourAt) story.rumourAt = prev.rumourAt;
+  else if (wasRumour && nowDone && firstPost) story.rumourAt = firstPost;
   state.stories[key] = story;
   return story;
 }
@@ -245,7 +251,7 @@ export function reelSlotDue(state: State, now: Date, limits: Limits = LIMITS, si
   const recent = state.posts.filter((p) => now.getTime() - new Date(p.at).getTime() < 24 * 3600_000).length;
   if (recent >= limits.apiPerDay) return [];
   if (limits.reelOpen) {
-    const lastReel = state.posts.filter((p) => p.format === "reel").map((p) => new Date(p.at).getTime()).sort((a, b) => b - a)[0];
+    const lastReel = state.posts.filter((p) => ["reel", "called", "deadline", "spenders", "xi", "countdown"].includes(p.format)).map((p) => new Date(p.at).getTime()).sort((a, b) => b - a)[0];
     if (lastReel && now.getTime() - lastReel < limits.reelGapMinutes * 60_000) return [];
   } else {
     const slot = [...limits.reelHours].reverse().find((h) => hour >= h);
@@ -280,12 +286,118 @@ export interface TransferWindow {
   name: string;
   start: string;
   end: string;
+  deadlines?: string[];
 }
 
 export const WINDOWS: TransferWindow[] = [
-  { name: "January window", start: "2027-01-01", end: "2027-02-02" },
-  { name: "Summer window", start: "2027-06-14", end: "2027-09-01" },
+  { name: "January window", start: "2027-01-01", end: "2027-02-02", deadlines: ["2027-02-01", "2027-02-02"] },
+  { name: "Summer window", start: "2027-06-14", end: "2027-09-01", deadlines: ["2027-09-01"] },
 ];
+
+export const CALLED_PER_DAY = 2;
+export const CALLED_MIN_DAYS = 2;
+
+export function calledDays(s: Story, now: Date): number | null {
+  if (!s.rumourAt) return null;
+  if (!(s.fact.stage === "done" || s.fact.stage === "confirmed")) return null;
+  const from = viennaParts(new Date(s.rumourAt)).day;
+  const to = viennaParts(now).day;
+  const days = Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400_000);
+  return days >= CALLED_MIN_DAYS ? days : null;
+}
+
+export function calledOpen(state: State, now: Date): boolean {
+  return postsToday(state, "called", now) < CALLED_PER_DAY;
+}
+
+export interface DeadlineDay {
+  window: TransferWindow;
+  slot: number;
+  deals: Story[];
+  fresh: Set<string>;
+}
+
+export const DEADLINE_SLOTS = [15, 19, 23];
+
+export function deadlineDue(state: State, now: Date, windows: TransferWindow[] = WINDOWS, slots: number[] = DEADLINE_SLOTS, min = 3): DeadlineDay | null {
+  const { day, hour } = viennaParts(now);
+  const w = windows.find((x) => x.deadlines?.includes(day));
+  if (!w) return null;
+  const slot = [...slots].reverse().find((h) => hour >= h);
+  if (slot === undefined) return null;
+  const today = state.posts.filter((p) => p.format === "deadline" && viennaParts(new Date(p.at)).day === day);
+  if (today.some((p) => viennaParts(new Date(p.at)).hour >= slot)) return null;
+  const shown = new Set(today.flatMap((p) => p.keys));
+  const seen = new Set<string>();
+  const deals = Object.values(state.stories)
+    .filter((s) => (s.fact.stage === "done" || s.fact.stage === "confirmed") && s.fact.to_club && s.fact.player_last_name && viennaParts(new Date(s.seenAt)).day === day)
+    .sort((a, b) => Number(shown.has(a.key)) - Number(shown.has(b.key)) || b.seenAt.localeCompare(a.seenAt))
+    .filter((s) => {
+      const who = norm(s.fact.player_last_name!);
+      if (seen.has(who)) return false;
+      seen.add(who);
+      return true;
+    });
+  if (deals.length < min) return null;
+  return { window: w, slot, deals, fresh: new Set(today.length ? deals.filter((s) => !shown.has(s.key)).map((s) => s.key) : []) };
+}
+
+export interface Spenders {
+  window: TransferWindow;
+  week: number;
+  clubs: { name: string; total: number; buys: Story[] }[];
+}
+
+export function spendersDue(state: State, now: Date, windows: TransferWindow[] = WINDOWS, hour = 18, size = 5): Spenders | null {
+  const v = viennaParts(now);
+  if (new Date(`${v.day}T12:00:00Z`).getUTCDay() !== 0 || v.hour < hour) return null;
+  const w = windows.find((x) => v.day >= x.start && v.day <= x.end);
+  if (!w) return null;
+  if (state.posts.some((p) => p.format === "spenders" && now.getTime() - new Date(p.at).getTime() < 3 * 86400_000)) return null;
+  const start = Date.parse(`${w.start}T00:00:00Z`);
+  const inWindow = Object.values(state.deals ?? {}).filter((s) => {
+    const t = new Date(s.seenAt).getTime();
+    return t >= start - 86400_000 && t <= now.getTime();
+  });
+  const seen = new Set<string>();
+  const groups = new Map<string, { names: Record<string, number>; total: number; buys: Story[] }>();
+  const checked = inWindow
+    .filter((s) => state.stories[s.key]?.fact.stage !== "collapsed" && !s.fact.is_loan && s.fact.to_club && s.fact.player_last_name)
+    .map((s) => ({ s, fee: xiFee(s) }))
+    .filter((x): x is { s: Story; fee: number } => x.fee !== null)
+    .sort((a, b) => b.fee - a.fee);
+  for (const { s, fee } of checked) {
+    const who = norm(s.fact.player_last_name!);
+    if (seen.has(who)) continue;
+    seen.add(who);
+    const k = clubKey(s.fact.to_club!);
+    const g = groups.get(k) ?? { names: {}, total: 0, buys: [] };
+    g.names[s.fact.to_club!] = (g.names[s.fact.to_club!] ?? 0) + 1;
+    g.total += fee;
+    g.buys.push({ ...s, fact: { ...s.fact, fee_millions: fee } });
+    groups.set(k, g);
+  }
+  const clubs = [...groups.values()]
+    .map((g) => ({ name: Object.entries(g.names).sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0][0], total: Math.round(g.total), buys: g.buys }))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, size);
+  if (clubs.length < 3) return null;
+  const week = Math.floor((Date.parse(`${v.day}T12:00:00Z`) - start) / (7 * 86400_000)) + 1;
+  return { window: w, week, clubs };
+}
+
+const CLUB_ALIAS: Record<string, string> = {
+  "man utd": "manchester united", "man united": "manchester united", "man city": "manchester city", "spurs": "tottenham hotspur",
+  "tottenham": "tottenham hotspur", "newcastle": "newcastle united", "wolves": "wolverhampton wanderers", "brighton": "brighton hove albion",
+  "west ham": "west ham united", "inter": "inter milan", "internazionale": "inter milan", "bayern": "bayern munich", "fc bayern munchen": "bayern munich",
+  "bayern munchen": "bayern munich", "psg": "paris saint germain", "atletico": "atletico madrid", "barca": "barcelona", "juve": "juventus",
+  "leeds": "leeds united", "leicester": "leicester city", "nottingham forest": "nottingham forest", "forest": "nottingham forest",
+};
+
+export function clubKey(name: string): string {
+  const k = norm(name).replace(/\b(fc|afc|cf|the|club)\b/g, " ").replace(/\band\b/g, " ").replace(/\s+/g, " ").trim();
+  return CLUB_ALIAS[k] ?? k;
+}
 
 export function collectDeals(state: State): void {
   state.deals ??= {};

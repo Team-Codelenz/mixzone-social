@@ -1,0 +1,15 @@
+body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); }
+.mz { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); color: #fff; }
+.mz-bar { position: absolute; left: 0; right: 0; top: 100px; height: 110px; background: var(--o); display: flex; align-items: center; justify-content: center; gap: 24px; font-weight: 900; font-size: 52px; letter-spacing: .12em; text-transform: uppercase; transform-origin: left center; white-space: nowrap; }
+.mz-bar i { width: 28px; height: 28px; border-radius: 50%; background: #fff; display: block; flex: none; }
+.mz-head { position: absolute; left: 40px; right: 40px; top: 245px; text-align: center; white-space: nowrap; font-weight: 900; font-size: 116px; line-height: .92; letter-spacing: -.035em; text-transform: uppercase; }
+.mz-head em { font-style: normal; color: var(--o); }
+.mz-sub { position: absolute; left: 60px; right: 60px; top: 375px; white-space: nowrap; text-align: center; font-weight: 600; font-size: 40px; color: rgba(255,255,255,.72); }
+.mz-foot { position: absolute; left: 60px; right: 60px; bottom: 70px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.mz-foot .lg { display: flex; align-items: center; gap: 18px; }
+.mz-foot img { height: 48px; display: block; }
+.mz-foot p { font-size: 26px; font-weight: 500; color: rgba(255,255,255,.55); white-space: nowrap; }
+.cr { border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden; }
+.cr.has { background: #fff !important; }
+.cr img { width: 74%; height: 74%; object-fit: contain; display: block; filter: drop-shadow(0 0 1px rgba(0,0,0,.55)) drop-shadow(0 0 1px rgba(0,0,0,.35)); }
+.cr b { font-weight: 900; color: #fff; }

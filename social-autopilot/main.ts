@@ -5,8 +5,8 @@ import { fetchFeeds, fetchInstagramJournalists, JOURNALIST_NAMES, looksLikeTrans
 import { fetchArticle } from "./article.ts";
 import { reelCover, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
-import { countdownDue, lineOf, xiDue, type BestXi, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
-import { countdownCaption, countdownReelData, xiCaption, xiData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
+import { calledDays, calledOpen, deadlineDue, spendersDue, countdownDue, lineOf, xiDue, type BestXi, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
+import { calledCaption, calledData, deadlineCaption, deadlineData, spendersCaption, spendersData, countdownCaption, countdownReelData, xiCaption, xiData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import { photoFinder, playerExists, type Photo } from "./photo.ts";
 import { artistRegion, audioSearch, trending } from "./audio.ts";
 import { attachCrests, crestFinder } from "./crest.ts";
@@ -182,18 +182,22 @@ async function run() {
   const windowRecap = windowDue(state, now);
   const xi = xiDue(state, now);
   if (xi) console.log("xi due", xi.window.name);
+  const deadline = deadlineDue(state, now);
+  if (deadline) console.log("deadline due", deadline.slot, deadline.deals.length);
+  const spenders = spendersDue(state, now);
+  if (spenders) console.log("spenders due", spenders.week, spenders.clubs.length);
   const countdown = countdownDue(state, now, undefined, force ? 0 : 12);
   const weekly = weeklyDue(state, now, force ? 0 : 9);
   const repostName = env("MIXZONE_REPOST") || (await Deno.readTextFile(`${here}repost.txt`).catch(() => "")).trim();
   const repost = state.reposted?.[repostName.toLowerCase()] ? null : repostStory(state, repostName, now);
   if (repost) console.log("repost", repost.key);
-  if (!repost && stories.length === 0 && reel.length === 0 && weekly.length === 0 && !windowRecap && !countdown && !xi) {
+  if (!repost && stories.length === 0 && reel.length === 0 && weekly.length === 0 && !windowRecap && !countdown && !xi && !deadline && !spenders) {
     await saveState(statePath, state);
     console.log("nothing to post");
     return;
   }
 
-  await attachCrests(state, [...(repost ? [repost] : []), ...stories, ...reel, ...weekly, ...(windowRecap?.deals ?? []), ...(countdown?.moves ?? []), ...(xi ? Object.values(xi.lines).flat() : [])], crestFinder());
+  await attachCrests(state, [...(repost ? [repost] : []), ...stories, ...reel, ...weekly, ...(windowRecap?.deals ?? []), ...(countdown?.moves ?? []), ...(xi ? Object.values(xi.lines).flat() : []), ...(deadline?.deals.slice(0, 7) ?? []), ...(spenders?.clubs.flatMap((c) => c.buys.slice(0, 1)) ?? [])], crestFinder());
   const stamp = now.toISOString().replace(/[:.]/g, "-");
   const plakat = (s: Story): Promise<[Record<string, unknown>, Photo | null]> => Promise.resolve([templateData(s, now), null]);
   const browser = await Browser.launch(chrome);
@@ -249,19 +253,21 @@ async function run() {
         console.error("weekly failed", String(error));
       }
     }
-    const postReel = async (stories: Story[], data: Record<string, unknown>, caption: string, name: string): Promise<string> => {
+    const postReel = async (stories: Story[], data: Record<string, unknown>, caption: string, name: string, template?: string): Promise<string> => {
       const out = `${here}out/${name}-${stamp}.mp4`;
       await Deno.mkdir(`${here}out`, { recursive: true });
-      const r = await renderReel(browser, templatesDir, data, out, null);
+      const r = await renderReel(browser, templatesDir, data, out, null, undefined, template);
       if (r.problems.length) throw new Error(`${name} problems: ${r.problems.join(", ")}`);
       const url = await d.host.upload(`${stamp}/${name}.mp4`, r.video, "video/mp4");
       let coverUrl: string | undefined;
-      if (!data.hookless) {
+      if (template) {
+        coverUrl = await d.host.upload(`${stamp}/${name}-cover.jpg`, await render(browser, template, "story", data));
+      } else if (!data.hookless) {
         const top = templateData(stories[0], now);
         const plate = await render(browser, "transfer-plakat-feed.html", "feed", top);
         coverUrl = await d.host.upload(`${stamp}/${name}-cover.jpg`, await reelCover(plate, String((top.nach as { farbe?: string }).farbe ?? "")));
       }
-      const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIOS[state.posts.filter((p) => p.format === "reel" || p.format === "countdown").length % REEL_AUDIOS.length];
+      const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIOS[state.posts.filter((p) => ["reel", "countdown", "called", "deadline", "spenders", "xi"].includes(p.format)).length % REEL_AUDIOS.length];
       console.log(`${name} audio`, audio);
       try {
         return await d.ig.publish("reel", [url], caption, audio, coverUrl);
@@ -302,7 +308,7 @@ async function run() {
         const url = await d.host.upload(`${stamp}/xi.mp4`, r.video, "video/mp4");
         const caption = withCredits(xiCaption(xi), stories.map((s) => photos[s.key]));
         const coverUrl = await d.host.upload(`${stamp}/xi-cover.jpg`, image);
-        const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIOS[state.posts.filter((p) => p.format === "reel" || p.format === "countdown").length % REEL_AUDIOS.length];
+        const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIOS[state.posts.filter((p) => ["reel", "countdown", "called", "deadline", "spenders", "xi"].includes(p.format)).length % REEL_AUDIOS.length];
         let mediaId: string;
         try {
           mediaId = await d.ig.publish("reel", [url], caption, audio, coverUrl);
@@ -314,6 +320,25 @@ async function run() {
         console.log("xi posted", mediaId, xi.window.name);
       } catch (error) {
         console.error("xi failed", String(error));
+      }
+    }
+    if (deadline) {
+      try {
+        const mediaId = await postReel(deadline.deals, deadlineData(deadline), deadlineCaption(deadline), "deadline", "deadline-day.html");
+        state.posts.push({ at: new Date().toISOString(), format: "deadline", keys: deadline.deals.map((s) => s.key), mediaId });
+        console.log("deadline posted", mediaId, deadline.deals.length);
+      } catch (error) {
+        console.error("deadline failed", String(error));
+      }
+    }
+    if (spenders) {
+      try {
+        const keys = spenders.clubs.flatMap((c) => c.buys.map((b) => b.key));
+        const mediaId = await postReel(spenders.clubs[0].buys, spendersData(spenders), spendersCaption(spenders), "spenders", "top-spenders.html");
+        state.posts.push({ at: new Date().toISOString(), format: "spenders", keys, mediaId });
+        console.log("spenders posted", mediaId, spenders.week);
+      } catch (error) {
+        console.error("spenders failed", String(error));
       }
     }
     if (countdown) {
@@ -350,12 +375,20 @@ async function run() {
           console.log("reel waiting for a story with photo", reel.length);
         } else {
           const one = [pick.story];
-          const data = reelData(one, now) as { moves: Record<string, unknown>[] };
-          data.moves[0].foto = { url: pick.photo.url, credit: pick.photo.credit };
-          const mediaId = await postReel(one, data, withCredits(reelCaption(one), [pick.photo]), "reel");
-          pick.story.inReel = true;
-          state.posts.push({ at: new Date().toISOString(), format: "reel", keys: [pick.story.key], mediaId });
-          console.log("reel posted", mediaId, 1);
+          const days = calledOpen(state, now) ? calledDays(pick.story, now) : null;
+          if (days !== null) {
+            const mediaId = await postReel(one, calledData(pick.story, days, pick.photo, now), withCredits(calledCaption(pick.story, days), [pick.photo]), "called", "called-it.html");
+            pick.story.inReel = true;
+            state.posts.push({ at: new Date().toISOString(), format: "called", keys: [pick.story.key], mediaId });
+            console.log("called it posted", mediaId, pick.story.key, days);
+          } else {
+            const data = reelData(one, now) as { moves: Record<string, unknown>[] };
+            data.moves[0].foto = { url: pick.photo.url, credit: pick.photo.credit };
+            const mediaId = await postReel(one, data, withCredits(reelCaption(one), [pick.photo]), "reel");
+            pick.story.inReel = true;
+            state.posts.push({ at: new Date().toISOString(), format: "reel", keys: [pick.story.key], mediaId });
+            console.log("reel posted", mediaId, 1);
+          }
         }
       } catch (error) {
         console.error("reel failed", String(error));
