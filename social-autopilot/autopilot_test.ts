@@ -529,3 +529,15 @@ Deno.test("Wappen: Kurznamen gehen über feste Namen, kein Bermuda-Wolves und ke
   assertEquals(pickTeam("Real", [{ strTeam: "Real Madrid", strSport: "Soccer", strGender: "Male", strBadge: "rm.png" }]), "rm.png");
   assertEquals(pickTeam("Madrid", [{ strTeam: "Real Madrid", strSport: "Soccer", strGender: "Male", strBadge: "rm.png" }]), null);
 });
+
+Deno.test("Reel nur mit Foto: nimmt die erste Meldung mit freiem Foto, merkt sich Meldungen ohne Foto", async () => {
+  const { pickWithPhoto } = await import("./main.ts");
+  const state = { seen: {}, stories: {}, posts: [] } as unknown as import("./plan.ts").State;
+  const a = { key: "a", fact: { player_last_name: "A" } } as unknown as import("./plan.ts").Story;
+  const b = { key: "b", fact: { player_last_name: "B" } } as unknown as import("./plan.ts").Story;
+  const find = (f: { player_last_name: string }) => Promise.resolve(f.player_last_name === "B" ? { url: "b.jpg", credit: "CC BY" } as never : null);
+  const pick = await pickWithPhoto(state, [a, b], find as never);
+  assertEquals(pick?.story.key, "b");
+  assert(state.noPhoto?.a);
+  assertEquals(await pickWithPhoto(state, [a], find as never), null);
+});

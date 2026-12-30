@@ -32,6 +32,7 @@ export interface State {
   audioProbe?: string;
   statsProbe?: string;
   crests?: Record<string, { url: string | null; at: string; v?: number }>;
+  noPhoto?: Record<string, string>;
 }
 
 export interface Limits {
@@ -350,6 +351,7 @@ export function prune(state: State, now: Date): void {
   for (const [id, at] of Object.entries(state.seen)) if (new Date(at).getTime() < seenCutoff) delete state.seen[id];
   const storyCutoff = now.getTime() - 21 * 86400_000;
   for (const [k, s] of Object.entries(state.stories)) if (new Date(s.seenAt).getTime() < storyCutoff) delete state.stories[k];
+  for (const [k, at] of Object.entries(state.noPhoto ?? {})) if (new Date(at).getTime() < now.getTime() - 3 * 86400_000) delete state.noPhoto![k];
   for (const st of Object.values(state.stories)) {
     if (st.published) continue;
     st.published = st.seenAt;

@@ -168,7 +168,7 @@ async function run() {
 
   const stories = storiesToPost(state, now);
   const force = env("MIXZONE_FORCE_ROUNDUP") === "1";
-  const reel = reelSlotDue(state, now, force ? { ...LIMITS, reelHours: [0] } : LIMITS);
+  const reel = reelSlotDue(state, now, force ? { ...LIMITS, reelHours: [0] } : LIMITS, 6).filter((s) => !state.noPhoto?.[s.key]);
   const windowRecap = windowDue(state, now);
   const countdown = countdownDue(state, now, undefined, force ? 0 : 12);
   const weekly = weeklyDue(state, now, force ? 0 : 9);
@@ -266,13 +266,18 @@ async function run() {
     }
     if (reel.length) {
       try {
-        const photo = await photoFinder()(reel[0].fact);
-        const data = reelData(reel, now) as { moves: Record<string, unknown>[] };
-        if (photo) data.moves[0].foto = { url: photo.url, credit: photo.credit };
-        const mediaId = await postReel(reel, data, withCredits(reelCaption(reel), [photo]), "reel");
-        for (const s of reel) s.inReel = true;
-        state.posts.push({ at: new Date().toISOString(), format: "reel", keys: reel.map((s) => s.key), mediaId });
-        console.log("reel posted", mediaId, reel.length);
+        const pick = await pickWithPhoto(state, reel, photoFinder(), now);
+        if (!pick) {
+          console.log("reel waiting for a story with photo", reel.length);
+        } else {
+          const one = [pick.story];
+          const data = reelData(one, now) as { moves: Record<string, unknown>[] };
+          data.moves[0].foto = { url: pick.photo.url, credit: pick.photo.credit };
+          const mediaId = await postReel(one, data, withCredits(reelCaption(one), [pick.photo]), "reel");
+          pick.story.inReel = true;
+          state.posts.push({ at: new Date().toISOString(), format: "reel", keys: [pick.story.key], mediaId });
+          console.log("reel posted", mediaId, 1);
+        }
       } catch (error) {
         console.error("reel failed", String(error));
       }
@@ -282,6 +287,17 @@ async function run() {
   }
   if (!d.live) console.log("dry run done, images in", `${here}out`);
   await saveState(statePath, state);
+}
+
+export async function pickWithPhoto(state: State, stories: Story[], find: (f: Story["fact"]) => Promise<Photo | null>, now = new Date()): Promise<{ story: Story; photo: Photo } | null> {
+  state.noPhoto ??= {};
+  for (const story of stories) {
+    if (state.noPhoto[story.key]) continue;
+    const photo = await find(story.fact).catch(() => null);
+    if (photo) return { story, photo };
+    state.noPhoto[story.key] = now.toISOString();
+  }
+  return null;
 }
 
 async function reelIssue(day: string, url: string, caption: string): Promise<string | null> {
