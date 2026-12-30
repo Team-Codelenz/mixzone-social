@@ -33,6 +33,7 @@ export interface State {
   statsProbe?: string;
   crests?: Record<string, { url: string | null; at: string; v?: number }>;
   noPhoto?: Record<string, string>;
+  reposted?: Record<string, string>;
 }
 
 export interface Limits {

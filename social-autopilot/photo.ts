@@ -60,9 +60,10 @@ export interface CommonsInfo {
   shot: string;
 }
 
-export function acceptable(info: CommonsInfo, now: Date): boolean {
+export function acceptable(info: CommonsInfo, now: Date, loose = false): boolean {
   if (!info.thumb || !info.artist || !licenseOk(info.license)) return false;
-  if (Math.min(info.width, info.height) < MIN_SIDE || info.height < info.width) return false;
+  if (Math.min(info.width, info.height) < (loose ? 350 : MIN_SIDE) || info.height < info.width) return false;
+  if (loose) return true;
   const year = shotYear(info.shot);
   return year !== null && year >= now.getUTCFullYear() - MAX_AGE_YEARS;
 }
@@ -141,7 +142,7 @@ export async function commonsInfo(file: string, fetcher: Fetcher): Promise<Commo
   };
 }
 
-export function photoFinder(fetcher: Fetcher = fetch, now: () => Date = () => new Date()) {
+export function photoFinder(fetcher: Fetcher = fetch, now: () => Date = () => new Date(), loose = false) {
   const cache = new Map<string, Photo | null>();
   return async (f: TransferFact): Promise<Photo | null> => {
     const name = [f.player_first_name, f.player_last_name].filter(Boolean).join(" ").trim();
@@ -152,7 +153,7 @@ export function photoFinder(fetcher: Fetcher = fetch, now: () => Date = () => ne
     try {
       const file = await leadImage(name, fetcher, [f.from_club ?? "", f.to_club ?? ""]);
       const info = file ? await commonsInfo(file, fetcher) : null;
-      photo = info && acceptable(info, now()) ? toPhoto(info) : null;
+      photo = info && acceptable(info, now(), loose) ? toPhoto(info) : null;
       console.log("photo", name, file ?? "-", photo ? "ok" : "skip");
     } catch (error) {
       console.error("photo failed", name, String(error));

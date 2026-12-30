@@ -182,7 +182,8 @@ async function run() {
   const windowRecap = windowDue(state, now);
   const countdown = countdownDue(state, now, undefined, force ? 0 : 12);
   const weekly = weeklyDue(state, now, force ? 0 : 9);
-  const repost = repostStory(state, env("MIXZONE_REPOST") ?? "", now);
+  const repostName = env("MIXZONE_REPOST") || (await Deno.readTextFile(`${here}repost.txt`).catch(() => "")).trim();
+  const repost = state.reposted?.[repostName.toLowerCase()] ? null : repostStory(state, repostName, now);
   if (repost) console.log("repost", repost.key);
   if (!repost && stories.length === 0 && reel.length === 0 && weekly.length === 0 && !windowRecap && !countdown) {
     await saveState(statePath, state);
@@ -278,7 +279,7 @@ async function run() {
     }
     if (repost) {
       try {
-        const photo = await photoFinder()(repost.fact);
+        const photo = await photoFinder(fetch, undefined, true)(repost.fact);
         if (!photo) throw new Error("no photo");
         const one = [repost];
         const data = reelData(one, now) as { moves: Record<string, unknown>[] };
@@ -286,6 +287,7 @@ async function run() {
         const mediaId = await postReel(one, data, withCredits(reelCaption(one), [photo]), "repost");
         repost.inReel = true;
         state.posts.push({ at: new Date().toISOString(), format: "reel", keys: [repost.key], mediaId });
+        state.reposted = { ...state.reposted, [repostName.toLowerCase()]: new Date().toISOString() };
         console.log("repost posted", mediaId, repost.key, photo.credit);
       } catch (error) {
         console.error("repost failed", repost.key, String(error));
