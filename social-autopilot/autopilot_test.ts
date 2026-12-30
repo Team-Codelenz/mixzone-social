@@ -553,3 +553,11 @@ Deno.test("Here we go von Andre: Einzelname wird Nachname, Reel nimmt nur Meldun
   assertEquals(reelSlotDue(state, new Date("2026-12-29T19:30:00Z")).length, 1);
   assertEquals(reelSlotDue(state, new Date("2026-12-30T09:30:00Z")).length, 0);
 });
+
+Deno.test("Spieler mit nur einem Namen wird auf Wikipedia gegengeprüft", async () => {
+  const { playerExists } = await import("./photo.ts");
+  const answer = (pages: unknown[]) => (() => Promise.resolve(new Response(JSON.stringify({ query: { pages: Object.fromEntries(pages.map((p, i) => [String(i), p])) } })))) as unknown as typeof fetch;
+  assert(await playerExists("Andre", "Napoli", answer([{ title: "André (footballer, born 2001)", description: "Brazilian footballer" }])));
+  assertEquals(await playerExists("Andre", "Napoli", answer([{ title: "André the Giant", description: "French professional wrestler" }])), false);
+  assertEquals(await playerExists("Zorbix", "Napoli", answer([])), false);
+});

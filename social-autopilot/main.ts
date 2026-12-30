@@ -7,7 +7,7 @@ import { reelCover, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
 import { countdownDue, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
 import { countdownCaption, countdownReelData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
-import { photoFinder, type Photo } from "./photo.ts";
+import { photoFinder, playerExists, type Photo } from "./photo.ts";
 import { artistRegion, audioSearch, trending } from "./audio.ts";
 import { attachCrests, crestFinder } from "./crest.ts";
 import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
@@ -155,7 +155,16 @@ async function run() {
       break;
     }
     state.seen[it.id] = now.toISOString();
-    const found = facts.filter(usable);
+    const found: typeof facts = [];
+    for (const f of facts.filter(usable)) {
+      if (f.player_first_name) {
+        found.push(f);
+        continue;
+      }
+      const real = await playerExists(f.player_last_name!, f.to_club ?? f.from_club ?? "").catch(() => false);
+      console.log("player check", f.player_last_name, f.from_club, ">", f.to_club, real ? "found" : "not found, skip");
+      if (real) found.push(f);
+    }
     console.log("checked", it.title.slice(0, 70), `| article ${article.length} chars | ${facts.length} moves, ${found.length} usable`);
     for (const f of facts) {
       console.log("  ", f.stage, f.player_last_name ?? "-", f.from_club ?? "-", ">", f.to_club ?? "-", usable(f) ? "ok" : "skip");

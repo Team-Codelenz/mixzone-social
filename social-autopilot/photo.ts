@@ -156,3 +156,20 @@ export function photoFinder(fetcher: Fetcher = fetch, now: () => Date = () => ne
     return photo;
   };
 }
+
+export async function playerExists(name: string, club: string, fetcher: Fetcher = fetch): Promise<boolean> {
+  const url = "https://en.wikipedia.org/w/api.php?" + new URLSearchParams({
+    action: "query",
+    format: "json",
+    generator: "search",
+    gsrsearch: `${name} footballer ${club}`,
+    gsrlimit: "5",
+    prop: "description",
+  });
+  const parts = plain(name).split(" ").filter((t) => t.length > 1);
+  return pages(await json(fetcher, url)).some((p) => {
+    const title = plain(String(p.title ?? "")).split(" ");
+    const desc = plain(String(p.description ?? ""));
+    return parts.length > 0 && parts.every((t) => title.includes(t)) && /\bfootballer\b|association football|\bsoccer\b/.test(desc) && !/american|gridiron|australian rules|gaelic/.test(desc);
+  });
+}
