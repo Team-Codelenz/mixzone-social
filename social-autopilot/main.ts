@@ -5,7 +5,7 @@ import { fetchFeeds, fetchInstagramJournalists, JOURNALIST_NAMES, looksLikeTrans
 import { fetchArticle } from "./article.ts";
 import { reelCover, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
-import { countdownDue, xiDue, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
+import { countdownDue, lineOf, xiDue, type BestXi, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
 import { countdownCaption, countdownReelData, xiCaption, xiData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import { photoFinder, playerExists, type Photo } from "./photo.ts";
 import { artistRegion, audioSearch, trending } from "./audio.ts";
@@ -270,7 +270,24 @@ async function run() {
         return await d.ig.publish("reel", [url], caption, undefined, coverUrl);
       }
     };
-    if (xi) {
+    if (xi?.phase === "preview") {
+      try {
+        const stories = Object.values(xi.lines).flat();
+        const find = photoFinder();
+        const photos: Record<string, Photo | null> = {};
+        for (const s of stories) photos[s.key] = await find(s.fact).catch(() => null);
+        await Deno.mkdir(`${here}out`, { recursive: true });
+        const r = await renderReel(browser, templatesDir, xiData(xi, photos), `${here}out/xi-preview-${stamp}.mp4`, null, undefined, "best-xi.html");
+        if (r.problems.length) throw new Error(`xi problems: ${r.problems.join(", ")}`);
+        const url = await d.host.upload(`${stamp}/xi-preview.mp4`, r.video, "video/mp4");
+        const issue = await xiIssue(xi, url, stories.map((s) => [s, photos[s.key]] as [Story, Photo | null]));
+        state.xiPreview = { ...state.xiPreview, [xi.window.name]: new Date().toISOString() };
+        console.log("xi preview ready", url, issue ?? "no issue");
+      } catch (error) {
+        console.error("xi preview failed", String(error));
+      }
+    }
+    if (xi?.phase === "post") {
       try {
         const keys = Object.values(xi.lines).flat().map((s) => s.key);
         const stories = Object.values(xi.lines).flat();
@@ -383,6 +400,33 @@ export async function pickWithPhoto(state: State, stories: Story[], find: (f: St
     state.noPhoto[story.key] = now.toISOString();
   }
   return null;
+}
+
+async function xiIssue(xi: BestXi, url: string, rows: [Story, Photo | null][]): Promise<string | null> {
+  const token = env("GITHUB_TOKEN");
+  const repo = env("GITHUB_REPOSITORY");
+  if (!token || !repo) return null;
+  const body = [
+    `Die Most expensive XI für das ${xi.window.name} ist fertig und geht heute um 18 Uhr automatisch raus.`,
+    "",
+    `Vorschau (ohne Musik): ${url}`,
+    "",
+    "| Position | Spieler | Neuer Verein | Ablöse | Meldungen | Foto |",
+    "|---|---|---|---|---|---|",
+    ...rows.map(([s, p]) => `| ${lineOf(s.fact.position)} | ${s.fact.player_first_name ?? ""} ${s.fact.player_last_name} | ${s.fact.to_club} | €${s.fact.fee_millions}M | ${Object.entries(s.fees ?? {}).map(([src, v]) => `${src} €${v}M`).join(", ") || s.source} | ${p ? "ja" : "Wappen"} |`),
+    "",
+    "Wenn etwas nicht stimmt, bitte vor 18 Uhr Bescheid geben.",
+  ].join("\n");
+  const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" },
+    body: JSON.stringify({ title: `Vorschau: Most expensive XI, ${xi.window.name}`, body }),
+  });
+  if (!res.ok) {
+    console.error("xi issue failed", res.status, (await res.text()).slice(0, 200));
+    return null;
+  }
+  return String((await res.json()).html_url ?? "");
 }
 
 async function reelIssue(day: string, url: string, caption: string): Promise<string | null> {

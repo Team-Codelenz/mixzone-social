@@ -14,6 +14,7 @@ export interface Story {
   feedPostedStage?: Stage | null;
   published?: string;
   crests?: { from?: string | null; to?: string | null };
+  fees?: Record<string, number>;
 }
 
 export interface PostLog {
@@ -34,6 +35,7 @@ export interface State {
   crests?: Record<string, { url: string | null; at: string; v?: number }>;
   noPhoto?: Record<string, string>;
   reposted?: Record<string, string>;
+  xiPreview?: Record<string, string>;
 }
 
 export interface Limits {
@@ -145,7 +147,12 @@ function articleTime(item: { published: string }, now: Date): string {
 export function upsertStory(state: State, fact: TransferFact, item: NewsItem, now: Date): Story {
   const key = storyKey(fact);
   const prev = state.stories[key];
-  if (prev && STAGE_RANK[fact.stage] <= STAGE_RANK[prev.fact.stage]) return prev;
+  const fees = { ...prev?.fees };
+  if ((fact.stage === "done" || fact.stage === "confirmed") && !fact.is_loan && fact.fee_millions && fact.fee_millions > 0) fees[item.source] = fact.fee_millions;
+  if (prev && STAGE_RANK[fact.stage] <= STAGE_RANK[prev.fact.stage]) {
+    if (Object.keys(fees).length) prev.fees = fees;
+    return prev;
+  }
   const story: Story = {
     key,
     fact,
@@ -157,6 +164,7 @@ export function upsertStory(state: State, fact: TransferFact, item: NewsItem, no
     feedPostedStage: prev?.feedPostedStage ?? null,
     inRoundup: prev ? prev.inRoundup && prev.fact.stage === fact.stage : false,
   };
+  if (Object.keys(fees).length) story.fees = fees;
   state.stories[key] = story;
   return story;
 }
@@ -323,6 +331,7 @@ export function lineOf(position: string | null): Line | null {
 export interface BestXi {
   window: TransferWindow;
   lines: Record<Line, Story[]>;
+  phase: "preview" | "post";
 }
 
 const XI_SHAPE: Record<Line, number> = { GK: 1, DEF: 4, MID: 3, FWD: 3 };
@@ -342,15 +351,31 @@ function sideOrder(list: Story[]): Story[] {
   return out;
 }
 
-export function pickXi(deals: Story[]): Record<Line, Story[]> | null {
+export function xiFee(s: Story): number | null {
+  const reports = Object.values(s.fees ?? {}).filter((v) => v > 0);
+  if (!reports.length && s.fact.fee_millions) reports.push(s.fact.fee_millions);
+  if (!reports.length) return null;
+  const sorted = [...reports].sort((a, b) => a - b);
+  if (sorted[sorted.length - 1] / sorted[0] > 1.3) return null;
+  const mid = sorted.length >> 1;
+  const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  return median >= 1 && median <= 300 ? Math.round(median) : null;
+}
+
+export function pickXi(deals: Story[], current: Record<string, Story> = {}): Record<Line, Story[]> | null {
   const seen = new Set<string>();
   const lines: Record<Line, Story[]> = { GK: [], DEF: [], MID: [], FWD: [] };
-  const sorted = [...deals].sort((a, b) => (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0));
+  const checked = deals
+    .filter((s) => current[s.key]?.fact.stage !== "collapsed")
+    .map((s) => ({ s, fee: xiFee(s) }))
+    .filter((x): x is { s: Story; fee: number } => x.fee !== null)
+    .map(({ s, fee }) => ({ ...s, fact: { ...s.fact, fee_millions: fee } }));
+  const sorted = checked.sort((a, b) => (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0));
   for (const s of sorted) {
     const f = s.fact;
-    if (!(f.stage === "done" || f.stage === "confirmed") || f.is_loan || !(f.fee_millions && f.fee_millions > 0) || !f.to_club) continue;
-    const who = `${f.player_first_name ?? ""} ${f.player_last_name ?? ""}`.trim().toLowerCase();
-    if (!who || seen.has(who)) continue;
+    if (!(f.stage === "done" || f.stage === "confirmed") || f.is_loan || !(f.fee_millions && f.fee_millions > 0) || !f.to_club || !f.player_last_name) continue;
+    const who = norm(f.player_last_name);
+    if (seen.has(who)) continue;
     const line = lineOf(f.position);
     if (!line || lines[line].length >= XI_SHAPE[line]) continue;
     seen.add(who);
@@ -360,9 +385,9 @@ export function pickXi(deals: Story[]): Record<Line, Story[]> | null {
   return { GK: lines.GK, DEF: sideOrder(lines.DEF), MID: lines.MID, FWD: sideOrder(lines.FWD) };
 }
 
-export function xiDue(state: State, now: Date, windows: TransferWindow[] = WINDOWS, hour = 18): BestXi | null {
+export function xiDue(state: State, now: Date, windows: TransferWindow[] = WINDOWS, hour = 18, previewHour = 12): BestXi | null {
   const v = viennaParts(now);
-  if (v.hour < hour) return null;
+  if (v.hour < previewHour) return null;
   for (const w of windows) {
     const after = viennaParts(new Date(new Date(`${w.end}T12:00:00Z`).getTime() + 86400_000)).day;
     if (v.day !== after) continue;
@@ -373,8 +398,12 @@ export function xiDue(state: State, now: Date, windows: TransferWindow[] = WINDO
       const t = new Date(s.seenAt).getTime();
       return t >= from && t < to;
     });
-    const lines = pickXi(deals);
-    return lines ? { window: w, lines } : null;
+    const lines = pickXi(deals, state.stories);
+    if (!lines) return null;
+    const previewAt = state.xiPreview?.[w.name];
+    if (!previewAt) return { window: w, lines, phase: "preview" };
+    if (v.hour < hour || now.getTime() - new Date(previewAt).getTime() < 5 * 3600_000) return null;
+    return { window: w, lines, phase: "post" };
   }
   return null;
 }
