@@ -286,12 +286,12 @@ Deno.test("Foto-Suche nimmt nur die passende Fußballer-Seite und bricht sonst s
     } }] } } } })));
   }) as typeof fetch;
   const find = photoFinder(fake, () => new Date("2026-12-27T12:00:00Z"));
-  const p = await find(fact({ player_first_name: "Erling", player_last_name: "Haaland" }));
+  const p = await find(fact({ player_first_name: "Erling", player_last_name: "Haaland", age: 26 }));
   assertEquals(p?.url, "https://upload.wikimedia.org/t.jpg");
   assertEquals(p?.artist, "Bryan Berlin");
-  assert(calls[1].includes("Haaland.jpg"));
+  assert(calls[2].includes("Haaland.jpg"));
   await find(fact({ player_first_name: "Erling", player_last_name: "Haaland" }));
-  assertEquals(calls.length, 2);
+  assertEquals(calls.length, 3);
   const broken = photoFinder((() => Promise.reject(new Error("offline"))) as typeof fetch);
   assertEquals(await broken(fact()), null);
 });
@@ -571,14 +571,20 @@ Deno.test("Unterligen: Google-News-Treffer bekommen die echte Zeitung als Quelle
   assert(FEEDS.some((f) => f.source === "Alan Nixon"));
 });
 
-Deno.test("Foto: Namensvetter werden über die Vereine auseinandergehalten (Aaron Ramsey)", async () => {
+Deno.test("Foto: Namensvetter nur bei eindeutigem Treffer über Verein und Alter (Aaron Ramsey)", async () => {
   const { leadImage, plain } = await import("./photo.ts");
-  let query = "";
-  const fetcher = ((url: string) => {
-    query = new URL(url).searchParams.get("gsrsearch") ?? "";
-    return Promise.resolve(new Response(JSON.stringify({ query: { pages: { "1": { index: 1, title: "Aaron Ramsey", description: "Welsh former footballer and manager (born 1990)", pageimage: "wales.jpg" } } } })));
+  const welsh = { title: "Aaron Ramsey", description: "Welsh former footballer and manager (born 1990)", pageimage: "wales.jpg" };
+  const english = { title: "Aaron Ramsey (English footballer)", description: "English footballer (born 2003)", pageimage: "burnley.jpg" };
+  const answer = (all: unknown[], club: unknown[]) => ((url: string) => {
+    const q = new URL(url).searchParams.get("gsrsearch") ?? "";
+    const list = q.includes("(") ? club : all;
+    return Promise.resolve(new Response(JSON.stringify({ query: { pages: Object.fromEntries(list.map((p, i) => [String(i), { index: i + 1, ...(p as object) }])) } })));
   }) as unknown as typeof fetch;
-  assertEquals(await leadImage("Aaron Ramsey", fetcher, ["Oxford United", "Bristol City"]), "wales.jpg");
-  assertEquals(query, 'Aaron Ramsey footballer ("Oxford United" OR "Bristol City")');
+  const now = new Date("2026-12-30T12:00:00Z");
+  assertEquals(await leadImage("Aaron Ramsey", answer([welsh, english], [welsh]), ["Oxford United", "Bristol City"], null, now), "wales.jpg");
+  assertEquals(await leadImage("Aaron Ramsey", answer([welsh, english], [welsh, english]), ["Oxford United", "Bristol City"], null, now), null);
+  assertEquals(await leadImage("Aaron Ramsey", answer([welsh, english], [welsh, english]), ["Oxford United", "Bristol City"], 23, now), "burnley.jpg");
+  assertEquals(await leadImage("Aaron Ramsey", answer([welsh, english], []), ["Oxford United", "Bristol City"], null, now), null);
+  assertEquals(await leadImage("Aaron Ramsey", answer([welsh], [welsh]), [], null, now), null);
   assertEquals(plain("Kenan Yıldız"), "kenan yildiz");
 });

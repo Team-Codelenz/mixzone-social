@@ -95,27 +95,47 @@ function pages(data: Record<string, unknown>): Record<string, unknown>[] {
   return Object.values(q?.pages ?? {});
 }
 
-export async function leadImage(name: string, fetcher: Fetcher, clubs: string[] = []): Promise<string | null> {
-  const known = clubs.filter(Boolean).map((c) => `"${c.replace(/"/g, "")}"`);
-  const url = "https://en.wikipedia.org/w/api.php?" + new URLSearchParams({
+function wikiSearch(query: string, limit: number): string {
+  return "https://en.wikipedia.org/w/api.php?" + new URLSearchParams({
     action: "query",
     format: "json",
     generator: "search",
-    gsrsearch: known.length ? `${name} footballer (${known.join(" OR ")})` : `${name} footballer`,
-    gsrlimit: "3",
+    gsrsearch: query,
+    gsrlimit: String(limit),
     prop: "pageimages|description",
     piprop: "name",
   });
+}
+
+export function bornYear(desc: string): number | null {
+  const m = desc.match(/born (\d{4})/);
+  return m ? Number(m[1]) : null;
+}
+
+export async function leadImage(name: string, fetcher: Fetcher, clubs: string[] = [], age: number | null = null, now = new Date()): Promise<string | null> {
+  const known = clubs.filter(Boolean).map((c) => `"${c.replace(/"/g, "")}"`);
+  if (!known.length) return null;
   const parts = plain(name).split(" ").filter((t) => t.length > 1);
-  const found = pages(await json(fetcher, url))
-    .sort((a, b) => Number(a.index) - Number(b.index))
-    .find((p) => {
-      const title = plain(String(p.title ?? "")).split(" ");
-      const desc = plain(String(p.description ?? ""));
-      const footballer = /\bfootballer\b|association football|\bsoccer\b/.test(desc) && !/american|gridiron|australian rules|gaelic/.test(desc);
-      return parts.length > 0 && parts.every((t) => title.includes(t)) && footballer && p.pageimage;
-    });
-  return found ? String(found.pageimage) : null;
+  if (!parts.length) return null;
+  const isPlayer = (p: Record<string, unknown>) => {
+    const title = plain(String(p.title ?? "")).split(" ");
+    const desc = plain(String(p.description ?? ""));
+    const footballer = /\bfootballer\b|association football|\bsoccer\b|football manager|football coach/.test(desc) && !/american|gridiron|australian rules|gaelic|rugby/.test(desc);
+    return parts.every((t) => title.includes(t)) && footballer;
+  };
+  const fits = (p: Record<string, unknown>) => {
+    if (age === null) return true;
+    const born = bornYear(String(p.description ?? ""));
+    return born === null || Math.abs(now.getUTCFullYear() - born - age) <= 1;
+  };
+  const namesakes = pages(await json(fetcher, wikiSearch(`${name} footballer`, 8))).filter(isPlayer).filter(fits);
+  const withClub = new Set(pages(await json(fetcher, wikiSearch(`${name} footballer (${known.join(" OR ")})`, 8))).filter(isPlayer).map((p) => String(p.title)));
+  const sure = namesakes.filter((p) => withClub.has(String(p.title)));
+  if (sure.length !== 1) {
+    if (sure.length > 1 || namesakes.length > 1) console.log("photo ambiguous", name, sure.map((p) => p.title).join(" | ") || namesakes.map((p) => p.title).join(" | "));
+    return null;
+  }
+  return sure[0].pageimage ? String(sure[0].pageimage) : null;
 }
 
 export async function commonsInfo(file: string, fetcher: Fetcher): Promise<CommonsInfo | null> {
@@ -151,7 +171,7 @@ export function photoFinder(fetcher: Fetcher = fetch, now: () => Date = () => ne
     if (cache.has(key)) return cache.get(key)!;
     let photo: Photo | null = null;
     try {
-      const file = await leadImage(name, fetcher, [f.from_club ?? "", f.to_club ?? ""]);
+      const file = await leadImage(name, fetcher, [f.from_club ?? "", f.to_club ?? ""], f.age ?? null, now());
       const info = file ? await commonsInfo(file, fetcher) : null;
       photo = info && acceptable(info, now(), loose) ? toPhoto(info) : null;
       console.log("photo", name, file ?? "-", photo ? "ok" : "skip");
