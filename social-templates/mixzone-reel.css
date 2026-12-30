@@ -92,3 +92,13 @@ body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); 
 .ot-sub { left: 72px; right: 72px; top: 1210px; text-align: center; font-weight: 600; font-size: 52px; color: rgba(255,255,255,.78); }
 .ot-handle { left: 72px; right: 72px; top: 1300px; text-align: center; font-weight: 800; font-size: 56px; color: var(--o); }
 .mv-band .band .crest { height: calc(var(--bh) * .58); width: calc(var(--bh) * .58); padding: calc(var(--bh) * .09); box-sizing: border-box; background: #fff; border-radius: 50%; object-fit: contain; flex: none; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+
+.cd .br-mid { top: 380px; height: 480px; }
+.cd .br-ctx { top: 890px; }
+.cd-cap { left: 96px; right: 96px; top: 1070px; text-align: center; font-size: 32px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.6); }
+.cd-list { left: 96px; right: 96px; top: 1130px; display: flex; flex-direction: column; gap: 28px; }
+.cd-row { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 34px; padding: 20px 34px; border-radius: 28px; background: rgba(255,255,255,.07); }
+.cd-row .br-crest { width: 120px; height: 120px; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.cd-row span { font-weight: 800; font-size: 52px; white-space: nowrap; overflow: hidden; color: #fff; min-width: 0; }
+.cd-row > b { display: flex; align-items: baseline; gap: 12px; font-weight: 900; font-size: 72px; color: var(--o); }
+.cd-row > b small { font-size: 30px; font-weight: 700; color: rgba(255,255,255,.6); text-transform: uppercase; letter-spacing: .08em; }

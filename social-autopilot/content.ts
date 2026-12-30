@@ -419,14 +419,13 @@ export function countdownReelData(cd: Countdown, now: Date): Record<string, unkn
     : cd.reason
     ? `Why <em>${escHtml(cd.focus)}</em> are shopping: ${escHtml(cd.reason)}.`
     : `<em>${escHtml(cd.focus)}</em> are the busiest buyers so far.`;
+  const moves = (base.moves ?? []) as { nach: Record<string, unknown> & { name?: string } }[];
+  const clubs = cd.clubs.map(([name, n]) => ({ n, club: moves.find((m) => m.nach.name === name)?.nach })).filter((r) => r.club);
+  const opens = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", day: "numeric", month: "short" }).format(new Date(`${cd.window.start}T12:00:00Z`));
   return {
     ...base,
-    hookless: false,
-    datum: `The ${cd.window.name.split(" ")[0]} window`,
-    hook1: `${cd.days} ${cd.days === 1 ? "day" : "days"}`,
-    hook2: "to go",
-    sub: busy,
-    hookSeconds: cd.reason ? 4.6 : 3.0,
+    hookless: true,
+    cd: { days: cd.days, label: `Window opens ${opens}`, line: busy, clubs },
   };
 }
 

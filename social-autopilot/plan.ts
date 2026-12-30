@@ -45,6 +45,8 @@ export interface Limits {
   maxRoundup: number;
   reelHour: number;
   reelHours: number[];
+  reelOpen: boolean;
+  apiPerDay: number;
   dailyHour: number;
   minDaily: number;
   maxDaily: number;
@@ -77,6 +79,8 @@ export const LIMITS: Limits = {
   maxRoundup: 8,
   reelHour: 18,
   reelHours: [10, 13, 17, 20],
+  reelOpen: true,
+  apiPerDay: 45,
   dailyHour: 21,
   minDaily: 2,
   maxDaily: 8,
@@ -228,15 +232,19 @@ export function reelDue(state: State, now: Date, limits: Limits = LIMITS): Story
 
 export function reelSlotDue(state: State, now: Date, limits: Limits = LIMITS, size = 1): Story[] {
   const { day, hour } = viennaParts(now);
-  const slot = [...limits.reelHours].reverse().find((h) => hour >= h);
-  if (slot === undefined) return [];
-  if (postsToday(state, "reel", now) >= limits.reelHours.length) return [];
-  const doneInSlot = state.posts.some((p) => {
-    if (p.format !== "reel") return false;
-    const v = viennaParts(new Date(p.at));
-    return v.day === day && v.hour >= slot;
-  });
-  if (doneInSlot) return [];
+  const recent = state.posts.filter((p) => now.getTime() - new Date(p.at).getTime() < 24 * 3600_000).length;
+  if (recent >= limits.apiPerDay) return [];
+  if (!limits.reelOpen) {
+    const slot = [...limits.reelHours].reverse().find((h) => hour >= h);
+    if (slot === undefined) return [];
+    if (postsToday(state, "reel", now) >= limits.reelHours.length) return [];
+    const doneInSlot = state.posts.some((p) => {
+      if (p.format !== "reel") return false;
+      const v = viennaParts(new Date(p.at));
+      return v.day === day && v.hour >= slot;
+    });
+    if (doneInSlot) return [];
+  }
   const cutoff = now.getTime() - 6 * 3600_000;
   return Object.values(state.stories)
     .filter((s) => !s.inReel && s.fact.stage !== "collapsed" && new Date(s.seenAt).getTime() >= cutoff)

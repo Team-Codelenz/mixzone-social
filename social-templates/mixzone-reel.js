@@ -87,8 +87,23 @@
     return '<div class="br-side"><div class="br-crest" style="background:' + (c.wappen ? "#fff" : c.farbe) + '">' + inner + "</div><span>" + esc(c.name) + "</span></div>";
   }
 
+  function cdRow(r) {
+    const c = r.club;
+    const inner = c.wappen ? '<img src="' + esc(c.wappen) + '" alt="">' : '<b style="color:' + txt(c.farbe) + '">' + esc(c.kurz) + "</b>";
+    return '<div class="cd-row"><div class="br-crest" style="background:' + (c.wappen ? "#fff" : c.farbe) + '">' + inner + "</div><span>" + esc(c.name) + "</span><b>" + esc(r.n) + "<small>" + (r.n === 1 ? "target" : "targets") + "</small></b></div>";
+  }
+
   let html = "";
-  if (D.hookless && HOOK > 0) {
+  if (D.cd && HOOK > 0) {
+    html += '<section class="scene ink cd" data-s="hook">' +
+      '<div class="abs br-bar"><i></i><span>' + esc(D.cd.label) + "</span></div>" +
+      '<div class="abs br-mid"><p class="br-head"><em>' + esc(D.cd.days) + " " + (D.cd.days === 1 ? "day" : "days") + "</em> to go</p></div>" +
+      (D.cd.line ? '<p class="abs br-ctx">' + D.cd.line + "</p>" : "") +
+      '<p class="abs cd-cap">Most linked clubs this week</p>' +
+      '<div class="abs cd-list">' + (D.cd.clubs || []).slice(0, 3).map(cdRow).join("") + "</div>" +
+      '<div class="abs br-mark"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div>' +
+      "</section>";
+  } else if (D.hookless && HOOK > 0) {
     const m0 = moves[0];
     const ph = m0.foto && m0.foto.url;
     html += '<section class="scene ink' + (ph ? " br-ph" : "") + '" data-s="hook">' +
@@ -189,6 +204,14 @@
           cx.style.fontSize = z + "px";
         }
       }
+      sc.querySelectorAll(".cd-row span").forEach(function (sp) {
+        let z = 52;
+        sp.style.fontSize = z + "px";
+        while (z > 30 && sp.scrollWidth > sp.clientWidth) {
+          z -= 2;
+          sp.style.fontSize = z + "px";
+        }
+      });
       sc.querySelectorAll(".br-side span").forEach(function (sp) {
         let z = 46;
         sp.style.fontSize = z + "px";

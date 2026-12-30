@@ -456,7 +456,8 @@ Deno.test("Wappen: Herrenteam statt Frauen- oder Jugendteam, sonst nichts", asyn
 });
 
 Deno.test("Tagesplan: bis zu 4 Reels in festen Zeitfenstern, ein Tages-Karussell um 21 Uhr mit allen Wechseln des Tages", async () => {
-  const { reelSlotDue, dailyDue } = await import("./plan.ts");
+  const { reelSlotDue: due, dailyDue, LIMITS } = await import("./plan.ts");
+  const reelSlotDue = (s: ReturnType<typeof emptyState>, d: Date) => due(s, d, { ...LIMITS, reelOpen: false });
   const { coverArgs } = await import("./reel.ts");
   const state = emptyState();
   const base = fact();
@@ -494,8 +495,12 @@ Deno.test("Countdown-Reel nur in den 5 Tagen vor dem Fenster, mit den meistgenan
   assertEquals(cd.moves.map((s) => s.fact.player_last_name), ["Beta", "Alpha", "Gamma"]);
   assertEquals(cd.focus, "Besiktas");
   assertEquals(cd.reason, "fighting relegation and short of goals");
-  assertEquals(countdownReelData(cd, t).hook1, "3 days");
-  assert(String(countdownReelData(cd, t).sub).includes("Why <em>Besiktas</em> are shopping: fighting relegation and short of goals."));
+  const poster = countdownReelData(cd, t) as { hookless: boolean; cd: { days: number; line: string; clubs: { n: number; club: { name: string } }[] } };
+  assert(poster.hookless);
+  assertEquals(poster.cd.days, 3);
+  assert(poster.cd.line.includes("Why <em>Besiktas</em> are shopping: fighting relegation and short of goals."));
+  assertEquals(poster.cd.clubs[0].club.name, "Besiktas");
+  assertEquals(poster.cd.clubs[0].n, 2);
   assert(countdownCaption(cd).includes("Besiktas: 2 reported targets"));
   assertEquals(countdownDue(state, new Date("2026-12-20T11:30:00Z")), null);
   state.posts.push({ at: "2026-12-29T11:31:00Z", format: "countdown", keys: [], mediaId: "c" });
@@ -587,4 +592,15 @@ Deno.test("Foto: Namensvetter nur bei eindeutigem Treffer über Verein und Alter
   assertEquals(await leadImage("Aaron Ramsey", answer([welsh, english], []), ["Oxford United", "Bristol City"], null, now), null);
   assertEquals(await leadImage("Aaron Ramsey", answer([welsh], [welsh]), [], null, now), null);
   assertEquals(plain("Kenan Yıldız"), "kenan yildiz");
+});
+
+Deno.test("Reels ohne Tageslimit: jede frische Meldung darf, nur die API-Grenze von Instagram bremst", async () => {
+  const { reelSlotDue, LIMITS } = await import("./plan.ts");
+  const state = emptyState();
+  const now = new Date("2026-12-30T22:40:00Z");
+  upsertStory(state, fact(), item, new Date("2026-12-30T22:30:00Z"));
+  for (let i = 0; i < 6; i++) state.posts.push({ at: new Date(now.getTime() - (i + 1) * 600_000).toISOString(), format: "reel", keys: [], mediaId: `r${i}` });
+  assertEquals(reelSlotDue(state, now).length, 1);
+  for (let i = 0; i < LIMITS.apiPerDay; i++) state.posts.push({ at: new Date(now.getTime() - 3600_000).toISOString(), format: "story", keys: [], mediaId: `s${i}` });
+  assertEquals(reelSlotDue(state, now).length, 0);
 });
