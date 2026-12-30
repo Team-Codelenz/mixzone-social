@@ -412,13 +412,14 @@ export function weeklyReelData(stories: Story[], now: Date): Record<string, unkn
   };
 }
 
-export function xiData(xi: BestXi): Record<string, unknown> {
+export function xiData(xi: BestXi, photos: Record<string, Photo | null> = {}): Record<string, unknown> {
   const order: Line[] = ["GK", "DEF", "MID", "FWD"];
   const players = order.flatMap((line) => xi.lines[line].map((s) => ({
     line,
     name: s.fact.player_last_name,
     club: { kurz: clubCode(s.fact.to_club!), farbe: clubColor(s.fact.to_club!, s.fact.to_color), wappen: s.crests?.to ?? null },
     fee: s.fact.fee_millions,
+    foto: photos[s.key] ? { url: photos[s.key]!.url } : null,
   })));
   return { label: xi.window.name, sub: "Highest fees of the window · done deals only", players };
 }

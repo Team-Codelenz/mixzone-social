@@ -3,7 +3,7 @@ import { renderJob } from "../services/render-post/render.ts";
 import { instagramPublisher, type InstagramPublisher, mockInstagramPublisher } from "../supabase/functions/_shared/instagram_client.ts";
 import { fetchFeeds, fetchInstagramJournalists, JOURNALIST_NAMES, looksLikeTransfer } from "./rss.ts";
 import { fetchArticle } from "./article.ts";
-import { reelCover, renderReel, stillReel } from "./reel.ts";
+import { reelCover, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
 import { countdownDue, xiDue, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
 import { countdownCaption, countdownReelData, xiCaption, xiData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
@@ -273,18 +273,25 @@ async function run() {
     if (xi) {
       try {
         const keys = Object.values(xi.lines).flat().map((s) => s.key);
-        const image = await render(browser, "best-xi.html", "story", xiData(xi));
+        const stories = Object.values(xi.lines).flat();
+        const find = photoFinder();
+        const photos: Record<string, Photo | null> = {};
+        for (const s of stories) photos[s.key] = await find(s.fact).catch(() => null);
+        const data = xiData(xi, photos);
+        const image = await render(browser, "best-xi.html", "story", data);
         await Deno.mkdir(`${here}out`, { recursive: true });
-        const video = await stillReel(image, 9, `${here}out/xi-${stamp}.mp4`);
-        const url = await d.host.upload(`${stamp}/xi.mp4`, video, "video/mp4");
+        const r = await renderReel(browser, templatesDir, data, `${here}out/xi-${stamp}.mp4`, null, undefined, "best-xi.html");
+        if (r.problems.length) throw new Error(`xi problems: ${r.problems.join(", ")}`);
+        const url = await d.host.upload(`${stamp}/xi.mp4`, r.video, "video/mp4");
+        const caption = withCredits(xiCaption(xi), stories.map((s) => photos[s.key]));
         const coverUrl = await d.host.upload(`${stamp}/xi-cover.jpg`, image);
         const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIOS[state.posts.filter((p) => p.format === "reel" || p.format === "countdown").length % REEL_AUDIOS.length];
         let mediaId: string;
         try {
-          mediaId = await d.ig.publish("reel", [url], xiCaption(xi), audio, coverUrl);
+          mediaId = await d.ig.publish("reel", [url], caption, audio, coverUrl);
         } catch (error) {
           console.error("xi with music failed, posting without music", String(error).slice(0, 300));
-          mediaId = await d.ig.publish("reel", [url], xiCaption(xi), undefined, coverUrl);
+          mediaId = await d.ig.publish("reel", [url], caption, undefined, coverUrl);
         }
         state.posts.push({ at: new Date().toISOString(), format: "xi", keys, mediaId });
         console.log("xi posted", mediaId, xi.window.name);
