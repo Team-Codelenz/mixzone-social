@@ -87,7 +87,7 @@ export const SYSTEM_PROMPT = `You turn football news into structured transfer fa
 You get an item from a news feed: its headline and teaser, and usually the article text. A live blog or a gossip column can report several moves; a normal article usually reports one or none.
 
 Return one entry in moves for every concrete player transfer between two named clubs that the text reports, at most 8, the most prominent first. Return an empty list when there is none. For each move extract:
-- the player's first and last name, position and age if given
+- the player's first and last name, position and age if given; a player known by a single name (like "Andre", "Vinicius" or "Rodri") gets that name as last name and null as first name
 - nationality: the country the player represents, as its common English name like "Turkey", "Brazil" or "England", from the text or from your own knowledge when you are sure, otherwise null
 - the club the player leaves (from_club) and the club he would join (to_club), with their common English names
 - fee_millions: the reported fee in millions exactly as written in the text, and fee_currency: the currency it is written in (EUR, GBP or USD); both null when no fee is reported
@@ -119,8 +119,11 @@ export function sanitize(f: TransferFact): TransferFact {
   const rate = f.fee_currency === "GBP" ? 1.2 : f.fee_currency === "USD" ? 0.92 : 1;
   const fee = f.fee_millions === null ? null : f.fee_millions * rate;
   const age = f.age;
+  const mono = !f.player_last_name && !!f.player_first_name;
   return {
     ...f,
+    player_first_name: mono ? null : f.player_first_name,
+    player_last_name: mono ? f.player_first_name : f.player_last_name,
     fee_millions: fee !== null && fee > 0 && fee < 400 ? Math.round(fee * 10) / 10 : null,
     age: age !== null && age >= 15 && age <= 45 ? age : null,
     from_color: f.from_color && HEX.test(f.from_color) ? f.from_color.toUpperCase() : null,

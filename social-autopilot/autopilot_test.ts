@@ -541,3 +541,15 @@ Deno.test("Reel nur mit Foto: nimmt die erste Meldung mit freiem Foto, merkt sic
   assert(state.noPhoto?.a);
   assertEquals(await pickWithPhoto(state, [a], find as never), null);
 });
+
+Deno.test("Here we go von Andre: Einzelname wird Nachname, Reel nimmt nur Meldungen der letzten 6 Stunden", async () => {
+  const { sanitize, usable } = await import("./extract.ts");
+  const { reelSlotDue } = await import("./plan.ts");
+  const f = sanitize({ ...fact({ stage: "done", to_club: "Napoli", from_club: "Corinthians" }), player_first_name: "Andre", player_last_name: null });
+  assertEquals(f.player_last_name, "Andre");
+  assert(usable(f));
+  const state = emptyState();
+  upsertStory(state, f, { ...item, published: "2026-12-29T16:44:00Z" }, new Date("2026-12-29T16:50:00Z"));
+  assertEquals(reelSlotDue(state, new Date("2026-12-29T19:30:00Z")).length, 1);
+  assertEquals(reelSlotDue(state, new Date("2026-12-30T09:30:00Z")).length, 0);
+});
