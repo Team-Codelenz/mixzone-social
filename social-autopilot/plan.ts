@@ -47,6 +47,7 @@ export interface Limits {
   reelHours: number[];
   reelOpen: boolean;
   apiPerDay: number;
+  reelGapMinutes: number;
   dailyHour: number;
   minDaily: number;
   maxDaily: number;
@@ -80,7 +81,8 @@ export const LIMITS: Limits = {
   reelHour: 18,
   reelHours: [10, 13, 17, 20],
   reelOpen: true,
-  apiPerDay: 45,
+  apiPerDay: 25,
+  reelGapMinutes: 20,
   dailyHour: 21,
   minDaily: 2,
   maxDaily: 8,
@@ -234,7 +236,10 @@ export function reelSlotDue(state: State, now: Date, limits: Limits = LIMITS, si
   const { day, hour } = viennaParts(now);
   const recent = state.posts.filter((p) => now.getTime() - new Date(p.at).getTime() < 24 * 3600_000).length;
   if (recent >= limits.apiPerDay) return [];
-  if (!limits.reelOpen) {
+  if (limits.reelOpen) {
+    const lastReel = state.posts.filter((p) => p.format === "reel").map((p) => new Date(p.at).getTime()).sort((a, b) => b - a)[0];
+    if (lastReel && now.getTime() - lastReel < limits.reelGapMinutes * 60_000) return [];
+  } else {
     const slot = [...limits.reelHours].reverse().find((h) => hour >= h);
     if (slot === undefined) return [];
     if (postsToday(state, "reel", now) >= limits.reelHours.length) return [];

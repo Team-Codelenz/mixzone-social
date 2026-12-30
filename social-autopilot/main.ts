@@ -293,7 +293,9 @@ async function run() {
         console.error("repost failed", repost.key, String(error));
       }
     }
-    if (reel.length) {
+    const quota = reel.length && igToken && igUser ? await publishingQuota(igToken, igUser, env("META_GRAPH_VERSION") ?? "v24.0") : null;
+    if (quota !== null && quota >= LIMITS.apiPerDay) console.log("reel paused, instagram quota", quota);
+    if (reel.length && (quota === null || quota < LIMITS.apiPerDay)) {
       try {
         const pick = await pickWithPhoto(state, reel, photoFinder(), now);
         if (!pick) {
@@ -316,6 +318,20 @@ async function run() {
   }
   if (!d.live) console.log("dry run done, images in", `${here}out`);
   await saveState(statePath, state);
+}
+
+export async function publishingQuota(token: string, igUser: string, version: string): Promise<number | null> {
+  try {
+    const url = new URL(`https://graph.facebook.com/${version}/${igUser}/content_publishing_limit`);
+    url.searchParams.set("fields", "quota_usage");
+    url.searchParams.set("access_token", token);
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const body = await res.json() as { data?: { quota_usage?: number }[] };
+    return body.data?.[0]?.quota_usage ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function repostStory(state: State, name: string, now: Date): Story | null {

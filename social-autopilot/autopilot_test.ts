@@ -594,12 +594,14 @@ Deno.test("Foto: Namensvetter nur bei eindeutigem Treffer über Verein und Alter
   assertEquals(plain("Kenan Yıldız"), "kenan yildiz");
 });
 
-Deno.test("Reels ohne Tageslimit: jede frische Meldung darf, nur die API-Grenze von Instagram bremst", async () => {
+Deno.test("Reels ohne Tageslimit: 20 Minuten Abstand, höchstens 25 Posts in 24 Stunden", async () => {
   const { reelSlotDue, LIMITS } = await import("./plan.ts");
   const state = emptyState();
   const now = new Date("2026-12-30T22:40:00Z");
   upsertStory(state, fact(), item, new Date("2026-12-30T22:30:00Z"));
   for (let i = 0; i < 6; i++) state.posts.push({ at: new Date(now.getTime() - (i + 1) * 600_000).toISOString(), format: "reel", keys: [], mediaId: `r${i}` });
+  assertEquals(reelSlotDue(state, now).length, 0);
+  state.posts = state.posts.map((p, i) => ({ ...p, at: new Date(now.getTime() - (i + 3) * 1200_000).toISOString() }));
   assertEquals(reelSlotDue(state, now).length, 1);
   for (let i = 0; i < LIMITS.apiPerDay; i++) state.posts.push({ at: new Date(now.getTime() - 3600_000).toISOString(), format: "story", keys: [], mediaId: `s${i}` });
   assertEquals(reelSlotDue(state, now).length, 0);
