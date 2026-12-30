@@ -125,6 +125,28 @@ export function coverArgs(color: string): string[] {
   return ["-loglevel", "error", "-f", "image2pipe", "-i", "-", "-vf", `pad=1080:1920:0:285:color=${c}`, "-frames:v", "1", "-q:v", "2", "-f", "image2", "-c:v", "mjpeg", "pipe:1"];
 }
 
+export function stillArgs(seconds: number, outPath: string): string[] {
+  return [
+    "-y", "-loglevel", "error",
+    "-f", "image2pipe", "-c:v", "mjpeg", "-loop", "1", "-framerate", String(REEL_FPS), "-i", "-",
+    "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+    "-map", "0:v", "-map", "1:a", "-t", seconds.toFixed(2),
+    "-c:v", "libx264", "-preset", "medium", "-profile:v", "high", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(REEL_FPS),
+    "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-movflags", "+faststart",
+    outPath,
+  ];
+}
+
+export async function stillReel(jpeg: Uint8Array, seconds: number, outPath: string, ffmpeg = Deno.env.get("FFMPEG_PATH") ?? "ffmpeg"): Promise<Uint8Array> {
+  const proc = new Deno.Command(ffmpeg, { args: stillArgs(seconds, outPath), stdin: "piped", stdout: "null", stderr: "piped" }).spawn();
+  const w = proc.stdin.getWriter();
+  await w.write(jpeg);
+  await w.close();
+  const { code, stderr } = await proc.output();
+  if (code !== 0) throw new Error(`still ffmpeg ${code}: ${new TextDecoder().decode(stderr).slice(0, 300)}`);
+  return await Deno.readFile(outPath);
+}
+
 export async function reelCover(plakat: Uint8Array, color: string, ffmpeg = Deno.env.get("FFMPEG_PATH") ?? "ffmpeg"): Promise<Uint8Array> {
   const proc = new Deno.Command(ffmpeg, { args: coverArgs(color), stdin: "piped", stdout: "piped", stderr: "piped" }).spawn();
   const w = proc.stdin.getWriter();

@@ -18,7 +18,7 @@ export interface Story {
 
 export interface PostLog {
   at: string;
-  format: "story" | "carousel" | "reel" | "feed" | "recap" | "window" | "weekly" | "daily" | "countdown";
+  format: "story" | "carousel" | "reel" | "feed" | "recap" | "window" | "weekly" | "daily" | "countdown" | "xi";
   keys: string[];
   mediaId: string;
 }
@@ -305,6 +305,76 @@ export function windowDue(state: State, now: Date, windows: TransferWindow[] = W
       .sort((a, b) => (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))
       .slice(0, size);
     return deals.length >= 3 ? { window: w, deals } : null;
+  }
+  return null;
+}
+
+export type Line = "GK" | "DEF" | "MID" | "FWD";
+
+export function lineOf(position: string | null): Line | null {
+  const p = (position ?? "").toLowerCase();
+  if (/goal ?keeper|keeper|\bgk\b/.test(p)) return "GK";
+  if (/midfield|playmaker|\b(cm|dm|cdm|am|cam)\b/.test(p)) return "MID";
+  if (/back|defen[cs]|\b(cb|lb|rb|lwb|rwb)\b/.test(p)) return "DEF";
+  if (/forward|striker|winger|wing\b|attack|\b(st|cf|lw|rw)\b/.test(p)) return "FWD";
+  return null;
+}
+
+export interface BestXi {
+  window: TransferWindow;
+  lines: Record<Line, Story[]>;
+}
+
+const XI_SHAPE: Record<Line, number> = { GK: 1, DEF: 4, MID: 3, FWD: 3 };
+
+function sideOrder(list: Story[]): Story[] {
+  const side = (s: Story) => /left/i.test(s.fact.position ?? "") ? 0 : /right/i.test(s.fact.position ?? "") ? 2 : 1;
+  const sorted = [...list];
+  const lefts = sorted.filter((s) => side(s) === 0);
+  const rights = sorted.filter((s) => side(s) === 2);
+  const mids = sorted.filter((s) => side(s) === 1);
+  const out: Story[] = [];
+  while (lefts.length + mids.length + rights.length) {
+    if (out.length === 0 && lefts.length) out.push(lefts.shift()!);
+    else if (out.length === list.length - 1 && rights.length) out.push(rights.shift()!);
+    else out.push((mids.shift() ?? lefts.shift() ?? rights.shift())!);
+  }
+  return out;
+}
+
+export function pickXi(deals: Story[]): Record<Line, Story[]> | null {
+  const seen = new Set<string>();
+  const lines: Record<Line, Story[]> = { GK: [], DEF: [], MID: [], FWD: [] };
+  const sorted = [...deals].sort((a, b) => (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0));
+  for (const s of sorted) {
+    const f = s.fact;
+    if (!(f.stage === "done" || f.stage === "confirmed") || f.is_loan || !(f.fee_millions && f.fee_millions > 0) || !f.to_club) continue;
+    const who = `${f.player_first_name ?? ""} ${f.player_last_name ?? ""}`.trim().toLowerCase();
+    if (!who || seen.has(who)) continue;
+    const line = lineOf(f.position);
+    if (!line || lines[line].length >= XI_SHAPE[line]) continue;
+    seen.add(who);
+    lines[line].push(s);
+  }
+  if ((Object.keys(XI_SHAPE) as Line[]).some((l) => lines[l].length < XI_SHAPE[l])) return null;
+  return { GK: lines.GK, DEF: sideOrder(lines.DEF), MID: lines.MID, FWD: sideOrder(lines.FWD) };
+}
+
+export function xiDue(state: State, now: Date, windows: TransferWindow[] = WINDOWS, hour = 18): BestXi | null {
+  const v = viennaParts(now);
+  if (v.hour < hour) return null;
+  for (const w of windows) {
+    const after = viennaParts(new Date(new Date(`${w.end}T12:00:00Z`).getTime() + 86400_000)).day;
+    if (v.day !== after) continue;
+    if (state.posts.some((p) => p.format === "xi" && viennaParts(new Date(p.at)).day === v.day)) return null;
+    const from = new Date(`${w.start}T00:00:00Z`).getTime() - 3600_000;
+    const to = new Date(`${after}T00:00:00Z`).getTime() + 86400_000;
+    const deals = Object.values(state.deals ?? {}).filter((s) => {
+      const t = new Date(s.seenAt).getTime();
+      return t >= from && t < to;
+    });
+    const lines = pickXi(deals);
+    return lines ? { window: w, lines } : null;
   }
   return null;
 }

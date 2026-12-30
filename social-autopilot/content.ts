@@ -1,5 +1,5 @@
 import type { Stage, TransferFact } from "./extract.ts";
-import type { Countdown, Story } from "./plan.ts";
+import type { BestXi, Countdown, Line, Story } from "./plan.ts";
 import type { Photo } from "./photo.ts";
 
 const STUFE: Record<Stage, string> = {
@@ -410,6 +410,36 @@ export function weeklyReelData(stories: Story[], now: Date): Record<string, unkn
     sub: "of the week. <em>Guess #1</em> before it drops.",
     moves: (base.moves as Record<string, unknown>[]).map((m, i) => ({ ...m, rang: n - i })),
   };
+}
+
+export function xiData(xi: BestXi): Record<string, unknown> {
+  const order: Line[] = ["GK", "DEF", "MID", "FWD"];
+  const players = order.flatMap((line) => xi.lines[line].map((s) => ({
+    line,
+    name: s.fact.player_last_name,
+    club: { kurz: clubCode(s.fact.to_club!), farbe: clubColor(s.fact.to_club!, s.fact.to_color), wappen: s.crests?.to ?? null },
+    fee: s.fact.fee_millions,
+  })));
+  return { label: xi.window.name, sub: "Highest fees of the window · done deals only", players };
+}
+
+export function xiCaption(xi: BestXi): string {
+  const all = (["GK", "DEF", "MID", "FWD"] as Line[]).flatMap((l) => xi.lines[l]);
+  const total = Math.round(all.reduce((t, s) => t + (s.fact.fee_millions ?? 0), 0));
+  const top = [...all].sort((a, b) => (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))[0];
+  const lines = [
+    `🚨 ${xi.window.name.toUpperCase()}: THE MOST EXPENSIVE XI 💰`,
+    "",
+    `The highest fee in every position, done deals only. Total: €${total}M.`,
+    `Top of the list: ${top.fact.player_first_name ?? ""} ${top.fact.player_last_name} to ${top.fact.to_club} (€${Math.round(top.fact.fee_millions ?? 0)}M).`,
+    "",
+    ...all.map((s) => `${s.fact.player_last_name} · ${s.fact.to_club} · €${Math.round(s.fact.fee_millions ?? 0)}M`),
+    "",
+    "Fees as reported, converted to euros.",
+    "",
+    [...new Set(["#TransferNews", "#DoneDeal", "#BestXI", "#Football", ...all.map((st) => clubTag(st.fact.to_club)).filter((t): t is string => !!t)])].slice(0, 10).join(" "),
+  ];
+  return lines.join("\n").replace(/  +/g, " ");
 }
 
 export function countdownReelData(cd: Countdown, now: Date): Record<string, unknown> {

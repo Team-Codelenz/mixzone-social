@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mixzone: Most expensive XI, 1080x1920</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="mixzone.css">
+<style>
+body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); }
+#xi { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); color: #fff; }
+.xi-bar { position: absolute; left: 0; right: 0; top: 100px; height: 110px; background: var(--o); display: flex; align-items: center; justify-content: center; gap: 24px; font-weight: 900; font-size: 52px; letter-spacing: .12em; text-transform: uppercase; }
+.xi-bar i { width: 28px; height: 28px; border-radius: 50%; background: #fff; display: block; }
+.xi-head { position: absolute; left: 40px; right: 40px; top: 245px; text-align: center; white-space: nowrap; font-weight: 900; font-size: 116px; line-height: .92; letter-spacing: -.035em; text-transform: uppercase; }
+.xi-head em { font-style: normal; color: var(--o); }
+.xi-sub { position: absolute; left: 60px; right: 60px; top: 375px; white-space: nowrap; text-align: center; font-weight: 600; font-size: 40px; color: rgba(255,255,255,.72); }
+.xi-pitch { position: absolute; left: 40px; right: 40px; top: 450px; height: 1080px; border: 4px solid rgba(255,255,255,.14); border-radius: 18px; background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01)); }
+.xi-pitch .ln { position: absolute; border: 4px solid rgba(255,255,255,.14); }
+.xi-pitch .half { left: 0; right: 0; top: 50%; height: 0; border-width: 4px 0 0 0; }
+.xi-pitch .circ { left: 50%; top: 50%; width: 240px; height: 240px; border-radius: 50%; transform: translate(-50%, -50%); }
+.xi-pitch .box-t { left: 50%; top: -4px; width: 460px; height: 170px; transform: translateX(-50%); border-top: 0; border-radius: 0 0 6px 6px; }
+.xi-pitch .box-b { left: 50%; bottom: -4px; width: 460px; height: 170px; transform: translateX(-50%); border-bottom: 0; border-radius: 6px 6px 0 0; }
+.pl { position: absolute; width: 240px; margin-left: -120px; display: flex; flex-direction: column; align-items: center; }
+.pl .cr { width: 118px; height: 118px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px rgba(0,0,0,.35); border: 4px solid rgba(255,255,255,.9); }
+.pl .cr.has { background: #fff !important; }
+.pl .cr img { width: 72%; height: 72%; object-fit: contain; display: block; }
+.pl .nm.wrap { white-space: normal; text-align: center; line-height: 1.02; }
+.pl .cr b { font-weight: 900; font-size: 38px; color: #fff; }
+.pl .nm { margin-top: 14px; max-width: 250px; font-weight: 800; font-size: 36px; line-height: 1; letter-spacing: -.01em; white-space: nowrap; text-transform: uppercase; }
+.pl .fe { margin-top: 10px; padding: 7px 16px 8px; border-radius: 8px; background: var(--o); font-weight: 900; font-size: 32px; line-height: 1; }
+.xi-total { position: absolute; left: 60px; right: 60px; top: 1560px; display: flex; align-items: baseline; justify-content: center; gap: 26px; }
+.xi-total span { font-weight: 700; font-size: 44px; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.72); }
+.xi-total b { font-weight: 900; font-size: 120px; letter-spacing: -.04em; line-height: 1; color: var(--o); }
+.xi-foot { position: absolute; left: 60px; right: 60px; bottom: 70px; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.xi-foot .lg { display: flex; align-items: center; gap: 18px; }
+.xi-foot img { height: 48px; display: block; }
+.xi-foot p { font-size: 28px; font-weight: 500; color: rgba(255,255,255,.55); }
+</style>
+<script>
+const DATA = {
+  label: "January window",
+  sub: "Highest fees of the window · done deals only",
+  players: [
+    { line: "GK", name: "Okafor", club: { kurz: "NOR", farbe: "#1C3F8C" }, fee: 32 },
+    { line: "DEF", name: "Lindqvist", club: { kurz: "ALM", farbe: "#0F7A4A" }, fee: 28 },
+    { line: "DEF", name: "Moreau", club: { kurz: "RIV", farbe: "#B3122E" }, fee: 55 },
+    { line: "DEF", name: "Bakker", club: { kurz: "NOR", farbe: "#1C3F8C" }, fee: 47 },
+    { line: "DEF", name: "Costa", club: { kurz: "HAF", farbe: "#6C1D87" }, fee: 30 },
+    { line: "MID", name: "Varga", club: { kurz: "NOR", farbe: "#1C3F8C" }, fee: 64 },
+    { line: "MID", name: "Adeyemi-Clarke", club: { kurz: "KIN", farbe: "#C9A227" }, fee: 72 },
+    { line: "MID", name: "Nakamura", club: { kurz: "RIV", farbe: "#B3122E" }, fee: 41 },
+    { line: "FWD", name: "Ferreira", club: { kurz: "HAF", farbe: "#6C1D87" }, fee: 58 },
+    { line: "FWD", name: "Kowalski", club: { kurz: "KIN", farbe: "#C9A227" }, fee: 95 },
+    { line: "FWD", name: "Diaz", club: { kurz: "ALM", farbe: "#0F7A4A" }, fee: 50 }
+  ]
+};
+</script>
+</head>
+<body>
+<div id="xi"></div>
+<script>
+(async function () {
+  const D = window.MIXZONE_DATA || DATA;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const fee = (m) => m >= 1000 ? "€" + (m / 1000).toFixed(m % 1000 ? 2 : 0) + "B" : "€" + Math.round(m) + "M";
+  const ROWS = { GK: [0.855, [50]], DEF: [0.635, [12, 37, 63, 88]], MID: [0.40, [20, 50, 80]], FWD: [0.155, [18, 50, 82]] };
+  const groups = { GK: [], DEF: [], MID: [], FWD: [] };
+  for (const p of D.players) groups[p.line].push(p);
+  const pitchH = 1080;
+  let dots = "";
+  for (const key of Object.keys(groups)) {
+    const [y, xs] = ROWS[key];
+    groups[key].forEach((p, i) => {
+      const crest = p.club.wappen ? '<img src="' + esc(p.club.wappen) + '" data-kurz="' + esc(p.club.kurz) + '" alt="">' : "<b>" + esc(p.club.kurz) + "</b>";
+      dots += '<div class="pl" style="left:' + xs[i] + '%;top:' + Math.round(y * pitchH - 105) + 'px">'
+        + '<div class="cr' + (p.club.wappen ? ' has' : '') + '" style="background:' + esc(p.club.farbe) + '">' + crest + '</div>'
+        + '<div class="nm">' + esc(p.name) + '</div>'
+        + '<div class="fe">' + fee(p.fee) + '</div></div>';
+    });
+  }
+  const total = D.players.reduce((s, p) => s + p.fee, 0);
+  document.getElementById("xi").innerHTML =
+    '<div class="xi-bar"><i></i>' + esc(D.label) + '</div>'
+    + '<h1 class="xi-head">Most expensive <em>XI</em></h1>'
+    + '<p class="xi-sub">' + esc(D.sub) + '</p>'
+    + '<div class="xi-pitch"><i class="ln half"></i><i class="ln circ"></i><i class="ln box-t"></i><i class="ln box-b"></i>' + dots + '</div>'
+    + '<div class="xi-total"><span>Total</span><b>' + fee(total) + '</b></div>'
+    + '<div class="xi-foot"><div class="lg"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div><p>Fees as reported, in euros</p></div>';
+  await document.fonts.ready;
+  document.querySelectorAll(".pl .nm").forEach((el) => {
+    let size = 36;
+    while (el.scrollWidth > 246 && size > 24) { size -= 1; el.style.fontSize = size + "px"; }
+    if (el.scrollWidth > 246) { el.classList.add("wrap"); el.style.fontSize = "28px"; el.innerHTML = esc(el.textContent).replace(/-/g, "-<br>"); }
+  });
+  for (const sel of [".xi-head", ".xi-sub"]) {
+    const el = document.querySelector(sel);
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth && size > 20) { size -= 1; el.style.fontSize = size + "px"; }
+  }
+  const problems = [];
+  if (D.players.length !== 11) problems.push("players " + D.players.length);
+  document.querySelectorAll(".pl .nm").forEach((el) => { if (el.scrollWidth > 250) problems.push("name too long " + el.textContent); });
+  await Promise.all([...document.images].map((img) => img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; })));
+  document.querySelectorAll(".pl .cr img").forEach((img) => { if (!img.naturalWidth) { const b = document.createElement("b"); b.textContent = img.dataset.kurz || ""; img.parentElement.classList.remove("has"); img.replaceWith(b); } });
+  document.body.dataset.problems = problems.join(", ");
+  document.body.dataset.ready = "1";
+})();
+</script>
+</body>
+</html>
