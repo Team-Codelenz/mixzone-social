@@ -21,6 +21,10 @@ on:
         description: "Library music searches to log, comma separated"
         type: string
         default: ""
+      repost:
+        description: "Post the reel of this player again, last name"
+        type: string
+        default: ""
 
 concurrency:
   group: insta-autopilot
@@ -61,6 +65,7 @@ jobs:
           MIXZONE_FORCE_ROUNDUP: ${{ github.event_name == 'workflow_dispatch' && inputs.dry && '1' || '0' }}
           MIXZONE_REEL: ${{ github.event_name == 'workflow_dispatch' && inputs.reel && '1' || '0' }}
           MIXZONE_AUDIO_QUERIES: ${{ github.event_name == 'workflow_dispatch' && inputs.audio || '' }}
+          MIXZONE_REPOST: ${{ github.event_name == 'workflow_dispatch' && inputs.repost || '' }}
           MIXZONE_REQUIRE_LIVE: ${{ github.event_name == 'schedule' && '1' || '0' }}
           MIXZONE_STATE: ${{ github.workspace }}/social-autopilot/state.json
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

@@ -182,13 +182,15 @@ async function run() {
   const windowRecap = windowDue(state, now);
   const countdown = countdownDue(state, now, undefined, force ? 0 : 12);
   const weekly = weeklyDue(state, now, force ? 0 : 9);
-  if (stories.length === 0 && reel.length === 0 && weekly.length === 0 && !windowRecap && !countdown) {
+  const repost = repostStory(state, env("MIXZONE_REPOST") ?? "", now);
+  if (repost) console.log("repost", repost.key);
+  if (!repost && stories.length === 0 && reel.length === 0 && weekly.length === 0 && !windowRecap && !countdown) {
     await saveState(statePath, state);
     console.log("nothing to post");
     return;
   }
 
-  await attachCrests(state, [...stories, ...reel, ...weekly, ...(windowRecap?.deals ?? []), ...(countdown?.moves ?? [])], crestFinder());
+  await attachCrests(state, [...(repost ? [repost] : []), ...stories, ...reel, ...weekly, ...(windowRecap?.deals ?? []), ...(countdown?.moves ?? [])], crestFinder());
   const stamp = now.toISOString().replace(/[:.]/g, "-");
   const plakat = (s: Story): Promise<[Record<string, unknown>, Photo | null]> => Promise.resolve([templateData(s, now), null]);
   const browser = await Browser.launch(chrome);
@@ -274,6 +276,21 @@ async function run() {
         console.error("countdown failed", String(error));
       }
     }
+    if (repost) {
+      try {
+        const photo = await photoFinder()(repost.fact);
+        if (!photo) throw new Error("no photo");
+        const one = [repost];
+        const data = reelData(one, now) as { moves: Record<string, unknown>[] };
+        data.moves[0].foto = { url: photo.url, credit: photo.credit };
+        const mediaId = await postReel(one, data, withCredits(reelCaption(one), [photo]), "repost");
+        repost.inReel = true;
+        state.posts.push({ at: new Date().toISOString(), format: "reel", keys: [repost.key], mediaId });
+        console.log("repost posted", mediaId, repost.key, photo.credit);
+      } catch (error) {
+        console.error("repost failed", repost.key, String(error));
+      }
+    }
     if (reel.length) {
       try {
         const pick = await pickWithPhoto(state, reel, photoFinder(), now);
@@ -297,6 +314,15 @@ async function run() {
   }
   if (!d.live) console.log("dry run done, images in", `${here}out`);
   await saveState(statePath, state);
+}
+
+export function repostStory(state: State, name: string, now: Date): Story | null {
+  const want = name.trim().toLowerCase();
+  if (!want) return null;
+  const cutoff = now.getTime() - 24 * 3600_000;
+  return Object.values(state.stories)
+    .filter((s) => (s.fact.player_last_name ?? "").toLowerCase() === want && new Date(s.seenAt).getTime() >= cutoff)
+    .sort((a, b) => b.seenAt.localeCompare(a.seenAt))[0] ?? null;
 }
 
 export async function pickWithPhoto(state: State, stories: Story[], find: (f: Story["fact"]) => Promise<Photo | null>, now = new Date()): Promise<{ story: Story; photo: Photo } | null> {
