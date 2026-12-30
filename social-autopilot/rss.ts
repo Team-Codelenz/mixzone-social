@@ -2,6 +2,7 @@ export interface Feed {
   source: string;
   url: string;
   journalist?: string;
+  publisher?: boolean;
 }
 
 export interface NewsItem {
@@ -17,10 +18,15 @@ export const FEEDS: Feed[] = [
   { source: "BBC Sport", url: "https://feeds.bbci.co.uk/sport/football/rss.xml" },
   { source: "Sky Sports", url: "https://www.skysports.com/rss/11095" },
   { source: "ESPN", url: "https://www.espn.com/espn/rss/soccer/news" },
-  ...["Fabrizio Romano", "Florian Plettenberg", "David Ornstein", "Matteo Moretto", "Gianluca Di Marzio"].map((name) => ({
+  ...["Fabrizio Romano", "Florian Plettenberg", "David Ornstein", "Matteo Moretto", "Gianluca Di Marzio", "Alan Nixon"].map((name) => ({
     source: name,
     journalist: name.split(" ").slice(-1)[0],
     url: `https://news.google.com/rss/search?q=${encodeURIComponent(`"${name}" when:1d`)}&hl=en-GB&gl=GB&ceid=GB:en`,
+  })),
+  ...["Championship", "League One", "League Two"].map((league) => ({
+    source: league,
+    publisher: true,
+    url: `https://news.google.com/rss/search?q=${encodeURIComponent(`"${league}" football (signs OR signing OR loan OR bid OR "transfer news") -rugby -darts -cricket -basketball -snooker when:1d`)}&hl=en-GB&gl=GB&ceid=GB:en`,
   })),
   {
     source: "Fabrizio Romano",
@@ -28,6 +34,13 @@ export const FEEDS: Feed[] = [
     url: `https://news.google.com/rss/search?q=${encodeURIComponent(`"here we go" when:1d`)}&hl=en-GB&gl=GB&ceid=GB:en`,
   },
 ];
+
+export function publisherItems(items: NewsItem[]): NewsItem[] {
+  return items.map((it) => {
+    const m = it.title.match(/^(.*) - ([^-]+)$/);
+    return m ? { ...it, title: m[1].trim(), source: m[2].trim(), summary: "" } : it;
+  });
+}
 
 export function journalistItems(items: NewsItem[], surname: string): NewsItem[] {
   const re = new RegExp(`\\b${surname}\\b`, "i");
@@ -128,7 +141,7 @@ export async function fetchFeeds(feeds: Feed[] = FEEDS, fetcher: typeof fetch = 
         continue;
       }
       const items = parseRss(await res.text(), feed.source);
-      all.push(...(feed.journalist ? journalistItems(items, feed.journalist) : items));
+      all.push(...(feed.journalist ? journalistItems(items, feed.journalist) : feed.publisher ? publisherItems(items) : items));
     } catch (error) {
       console.warn("feed", feed.source, String(error));
     }
@@ -188,3 +201,5 @@ export function instagramItems(media: { id: string; caption?: string; timestamp?
       };
     });
 }
+
+export const JOURNALIST_NAMES = new Set([...Object.values(INSTAGRAM_JOURNALISTS), ...FEEDS.filter((f) => f.journalist).map((f) => f.source)]);

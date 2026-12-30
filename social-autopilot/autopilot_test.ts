@@ -561,3 +561,12 @@ Deno.test("Spieler mit nur einem Namen wird auf Wikipedia gegengeprüft", async 
   assertEquals(await playerExists("Andre", "Napoli", answer([{ title: "André the Giant", description: "French professional wrestler" }])), false);
   assertEquals(await playerExists("Zorbix", "Napoli", answer([])), false);
 });
+
+Deno.test("Unterligen: Google-News-Treffer bekommen die echte Zeitung als Quelle", async () => {
+  const { publisherItems, FEEDS } = await import("./rss.ts");
+  const out = publisherItems([{ id: "x", source: "League One", title: "Wigan sign striker on loan from Burnley - BBC", summary: "s", link: "l", published: "" }]);
+  assertEquals(out[0].source, "BBC");
+  assertEquals(out[0].title, "Wigan sign striker on loan from Burnley");
+  assert(FEEDS.some((f) => f.source === "League Two" && f.publisher));
+  assert(FEEDS.some((f) => f.source === "Alan Nixon"));
+});

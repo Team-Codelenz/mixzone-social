@@ -1,7 +1,7 @@
 import { Browser } from "../services/render-post/cdp.ts";
 import { renderJob } from "../services/render-post/render.ts";
 import { instagramPublisher, type InstagramPublisher, mockInstagramPublisher } from "../supabase/functions/_shared/instagram_client.ts";
-import { fetchFeeds, fetchInstagramJournalists, looksLikeTransfer } from "./rss.ts";
+import { fetchFeeds, fetchInstagramJournalists, JOURNALIST_NAMES, looksLikeTransfer } from "./rss.ts";
 import { fetchArticle } from "./article.ts";
 import { reelCover, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
@@ -142,7 +142,8 @@ async function run() {
   const items = newItems(state, [...journalists, ...await fetchFeeds()]);
   const transferish = items.filter((it) => isFresh(it, now) && looksLikeTransfer(it) && !ARCHIVE.test(it.title));
   for (const it of items) if (!transferish.includes(it)) state.seen[it.id] = now.toISOString();
-  const candidates = roundRobin(transferish).slice(0, maxExtract);
+  const first = transferish.filter((it) => it.id.startsWith("IG2|") || JOURNALIST_NAMES.has(it.source));
+  const candidates = [...roundRobin(first), ...roundRobin(transferish.filter((it) => !first.includes(it)))].slice(0, maxExtract);
   console.log(`feeds: ${items.length} new, ${items.filter((it) => !isFresh(it, now)).length} too old, ${transferish.length} transfer candidates, checking ${candidates.length}`);
 
   for (const it of candidates) {
