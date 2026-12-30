@@ -516,3 +516,16 @@ Deno.test("Plakat-Reel: Alarm-Zeile oben in der Beschreibung, ein Satz Einordnun
   assertEquals(alarm(r), "🚨👀 TRANSFER RUMOUR");
   assertEquals((reelData([r], t) as { moves: { kontext: string | null }[] }).moves[0].kontext, null);
 });
+
+Deno.test("Wappen: Kurznamen gehen über feste Namen, kein Bermuda-Wolves und kein Al Hilal Wau", async () => {
+  const { pickTeam, aliasFor } = await import("./crest.ts");
+  assertEquals(aliasFor("Wolves"), "Wolverhampton Wanderers");
+  assertEquals(aliasFor("Al-Hilal"), "Al Hilal SFC");
+  assertEquals(aliasFor("West Ham"), "West Ham United");
+  assertEquals(pickTeam("Wolves", [{ strTeam: "Wolves SC", strSport: "Soccer", strGender: "Male", strBadge: "bermuda.png" }]), null);
+  assertEquals(pickTeam("Wolves", [{ strTeam: "Wolverhampton Wanderers", strSport: "Soccer", strGender: "Male", strBadge: "wolves.png" }]), "wolves.png");
+  assertEquals(pickTeam("Al Hilal", [{ strTeam: "Al Hilal Wau", strSport: "Soccer", strGender: "Male", strBadge: "wau.png" }]), null);
+  assertEquals(pickTeam("Al Hilal", [{ strTeam: "Al-Hilal", strSport: "Soccer", strGender: "Male", strBadge: "hilal.png" }]), "hilal.png");
+  assertEquals(pickTeam("Real", [{ strTeam: "Real Madrid", strSport: "Soccer", strGender: "Male", strBadge: "rm.png" }]), "rm.png");
+  assertEquals(pickTeam("Madrid", [{ strTeam: "Real Madrid", strSport: "Soccer", strGender: "Male", strBadge: "rm.png" }]), null);
+});

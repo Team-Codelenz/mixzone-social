@@ -31,7 +31,7 @@ export interface State {
   music?: string[];
   audioProbe?: string;
   statsProbe?: string;
-  crests?: Record<string, { url: string | null; at: string }>;
+  crests?: Record<string, { url: string | null; at: string; v?: number }>;
 }
 
 export interface Limits {
