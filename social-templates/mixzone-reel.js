@@ -19,8 +19,9 @@
   const ARROW = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
   const moves = (D.moves || []).slice(0, D.mode === "countdown" ? 5 : 4);
   const TAIL = D.hookless ? 0 : OUTRO;
+  const FOLLOW = D.hookless && !D.noFollow ? 1.7 : 0;
   const cards = D.hookless ? [] : moves;
-  const total = HOOK + cards.length * MOVE + TAIL;
+  const total = HOOK + cards.length * MOVE + TAIL + FOLLOW;
   const root = document.getElementById("reel");
 
   function esc(s) {
@@ -161,6 +162,11 @@
     '<p class="abs ot-handle">@mixzone_transfer</p>' +
     '<div class="wipe"></div>' +
     "</section>";
+  if (FOLLOW > 0) html += '<div class="fw"><div class="fw-dim"></div>' +
+    '<div class="fw-bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></div>' +
+    '<p class="fw-big">Follow</p><p class="fw-sub">for every deal</p><p class="fw-handle">@mixzone_transfer</p>' +
+    '<svg class="fw-arrow" viewBox="0 0 400 300" aria-hidden="true"><path d="M360 20 C 300 160, 160 230, 40 260"/><path d="M40 260 l 46 -34 M40 260 l 54 12"/></svg>' +
+    "</div>";
   root.innerHTML = html;
 
   const scenes = Array.prototype.slice.call(root.querySelectorAll(".scene"));
@@ -348,7 +354,33 @@
     set(q(sc, ".ot-handle"), 0, 30 * (1 - p), 1, p);
   }
 
+  function follow(t) {
+    const fw = root.querySelector(".fw");
+    if (!fw) return;
+    const s = t - (total - FOLLOW);
+    fw.style.display = s < 0 ? "none" : "block";
+    if (s < 0) return;
+    set(q(fw, ".fw-dim"), 0, 0, 1, clamp(prog(s, 0, 0.25)));
+    let p = outBack(prog(s, 0.05, 0.45));
+    const ring = s > 0.5 ? 14 * Math.sin((s - 0.5) * 22) * Math.exp(-(s - 0.5) * 4) : 0;
+    const bell = q(fw, ".fw-bell");
+    bell.style.opacity = clamp(prog(s, 0.05, 0.15));
+    bell.style.transform = "scale(" + Math.max(0, p) + ") rotate(" + ring + "deg)";
+    p = outCubic(prog(s, 0.15, 0.35));
+    set(q(fw, ".fw-big"), 0, 50 * (1 - p), 1, p);
+    p = outCubic(prog(s, 0.28, 0.35));
+    set(q(fw, ".fw-sub"), 0, 40 * (1 - p), 1, p);
+    p = outCubic(prog(s, 0.38, 0.35));
+    set(q(fw, ".fw-handle"), 0, 30 * (1 - p), 1, p);
+    const path = fw.querySelectorAll(".fw-arrow path");
+    p = outCubic(prog(s, 0.5, 0.5));
+    path[0].style.strokeDashoffset = String(520 * (1 - p));
+    path[1].style.opacity = String(clamp(prog(s, 0.95, 0.1)));
+  }
+
   function seek(t) {
+    follow(t);
+    if (FOLLOW > 0 && t >= total - FOLLOW) t = total - FOLLOW - 0.001;
     let idx, local;
     const off = HOOK > 0 ? 1 : 0;
     if (t < HOOK) { idx = 0; local = t; }

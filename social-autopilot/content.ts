@@ -1,5 +1,5 @@
 import type { Stage, TransferFact } from "./extract.ts";
-import type { BestXi, Countdown, DeadlineDay, Line, Spenders, Story } from "./plan.ts";
+import type { BestXi, Countdown, DeadlineDay, Line, Spenders, Story, WindowOpen } from "./plan.ts";
 import type { Photo } from "./photo.ts";
 
 const STUFE: Record<Stage, string> = {
@@ -298,6 +298,7 @@ export function reelData(stories: Story[], now: Date): Record<string, unknown> {
   return {
     datum,
     hookless: true,
+    noFollow: now.getTime() < Date.UTC(2026, 11, 31, 23),
     moves: stories.map((s) => {
       const d = templateData(s, now);
       return { stufe: d.stufe, spieler: d.spieler, von: d.von, nach: d.nach, abloese: d.abloese, quelle: s.source, kontext: context(s) };
@@ -515,6 +516,35 @@ export function deadlineCaption(dd: DeadlineDay): string {
     FOLLOW,
     "",
     [...new Set(["#DeadlineDay", "#TransferNews", "#DoneDeal", ...dd.deals.map((s) => clubTag(s.fact.to_club)).filter((t): t is string => !!t)])].slice(0, 8).join(" "),
+  ].join("\n");
+}
+
+function dayMonth(day: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${day}T12:00:00Z`));
+}
+
+export function openData(o: WindowOpen, photos: Record<string, Photo | null> = {}): Record<string, unknown> {
+  const deadline = o.window.deadlines?.[0] ?? o.window.end;
+  return {
+    label: `${o.window.name} ${o.window.start.slice(0, 4)}`,
+    opens: dayMonth(o.window.start),
+    closes: dayMonth(deadline),
+    watch: o.watch.map((s) => ({ name: s.fact.player_last_name, to: clubBox(s.fact.to_club!, s.fact.to_color, s.crests?.to), stage: s.fact.stage === "negotiation" ? "talks" : "rumour", foto: photos[s.key] ? { url: photos[s.key]!.url } : null })),
+  };
+}
+
+export function openCaption(o: WindowOpen): string {
+  const deadline = o.window.deadlines?.[0] ?? o.window.end;
+  return [
+    `🚨🔓 THE ${o.window.name.toUpperCase()} IS OPEN`,
+    `Clubs can register new signings from today until Deadline Day on ${dayMonth(deadline)}.`,
+    "",
+    ...(o.watch.length ? ["Moves to watch:", ...o.watch.map((s) => `👀 ${fullName(s.fact)} to ${s.fact.to_club}? (${s.fact.stage === "negotiation" ? "talks underway" : "rumour"}, ${s.source})`), ""] : []),
+    "Which deal do you want to see first?",
+    "Turn on notifications: every done deal lands here.",
+    FOLLOW,
+    "",
+    [...new Set(["#TransferWindow", "#TransferNews", "#DeadlineDay", ...o.watch.map((s) => clubTag(s.fact.to_club)).filter((t): t is string => !!t), "#foryou"])].slice(0, 8).join(" "),
   ].join("\n");
 }
 

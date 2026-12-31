@@ -787,3 +787,21 @@ Deno.test("keine Doppelung durch Schreibweisen: Yıldız/Yildiz und PSG/Paris Sa
   assertEquals(Object.keys(state.stories).length, 1);
   assertEquals(Object.values(state.stories)[0].inReel, true);
 });
+
+Deno.test("Eröffnung: am ersten Fenstertag ab 11 Uhr einmal, mit offenen Gerüchten", async () => {
+  const { openDue } = await import("./plan.ts");
+  const { openData, openCaption } = await import("./content.ts");
+  const state = emptyState();
+  upsertStory(state, fact({ player_last_name: "Talk", to_club: "Arsenal", stage: "negotiation" }), item, new Date("2026-12-31T12:00:00Z"));
+  upsertStory(state, fact({ player_last_name: "Rum", to_club: "Milan", stage: "rumour" }), item, new Date("2026-12-31T13:00:00Z"));
+  upsertStory(state, fact({ player_last_name: "Done", to_club: "Chelsea", stage: "done" }), item, new Date("2026-12-31T13:00:00Z"));
+  assertEquals(openDue(state, new Date("2026-12-31T12:00:00Z")), null);
+  assertEquals(openDue(state, new Date("2027-01-01T08:00:00Z")), null);
+  const o = openDue(state, new Date("2027-01-01T10:05:00Z"))!;
+  assertEquals(o.watch.map((s) => s.fact.player_last_name), ["Talk", "Rum"]);
+  const d = openData(o) as { label: string; opens: string; closes: string };
+  assertEquals([d.label, d.opens, d.closes], ["January window 2027", "1 Jan", "1 Feb"]);
+  assert(openCaption(o).includes("Deadline Day on 1 Feb"));
+  state.posts.push({ at: "2027-01-01T10:05:00Z", format: "open", keys: [], mediaId: "o" });
+  assertEquals(openDue(state, new Date("2027-01-01T12:00:00Z")), null);
+});

@@ -20,7 +20,7 @@ export interface Story {
 
 export interface PostLog {
   at: string;
-  format: "story" | "carousel" | "reel" | "feed" | "recap" | "window" | "weekly" | "daily" | "countdown" | "xi" | "called" | "deadline" | "spenders";
+  format: "story" | "carousel" | "reel" | "feed" | "recap" | "window" | "weekly" | "daily" | "countdown" | "xi" | "called" | "deadline" | "spenders" | "open";
   keys: string[];
   mediaId: string;
 }
@@ -251,7 +251,7 @@ export function reelSlotDue(state: State, now: Date, limits: Limits = LIMITS, si
   const recent = state.posts.filter((p) => now.getTime() - new Date(p.at).getTime() < 24 * 3600_000).length;
   if (recent >= limits.apiPerDay) return [];
   if (limits.reelOpen) {
-    const lastReel = state.posts.filter((p) => ["reel", "called", "deadline", "spenders", "xi", "countdown"].includes(p.format)).map((p) => new Date(p.at).getTime()).sort((a, b) => b - a)[0];
+    const lastReel = state.posts.filter((p) => ["reel", "called", "deadline", "spenders", "xi", "countdown", "open"].includes(p.format)).map((p) => new Date(p.at).getTime()).sort((a, b) => b - a)[0];
     if (lastReel && now.getTime() - lastReel < limits.reelGapMinutes * 60_000) return [];
   } else {
     const slot = [...limits.reelHours].reverse().find((h) => hour >= h);
@@ -293,6 +293,31 @@ export const WINDOWS: TransferWindow[] = [
   { name: "January window", start: "2027-01-01", end: "2027-02-02", deadlines: ["2027-02-01", "2027-02-02"] },
   { name: "Summer window", start: "2027-06-14", end: "2027-09-01", deadlines: ["2027-09-01"] },
 ];
+
+export interface WindowOpen {
+  window: TransferWindow;
+  watch: Story[];
+}
+
+export function openDue(state: State, now: Date, windows: TransferWindow[] = WINDOWS, hour = 11, size = 8): WindowOpen | null {
+  const v = viennaParts(now);
+  const w = windows.find((x) => x.start === v.day);
+  if (!w || v.hour < hour) return null;
+  if (state.posts.some((p) => p.format === "open" && now.getTime() - new Date(p.at).getTime() < 5 * 86400_000)) return null;
+  const from = now.getTime() - 7 * 86400_000;
+  const seen = new Set<string>();
+  const watch = Object.values(state.stories)
+    .filter((s) => (s.fact.stage === "rumour" || s.fact.stage === "negotiation") && !s.fact.is_loan && s.fact.to_club && s.fact.player_last_name && new Date(s.seenAt).getTime() >= from)
+    .sort((a, b) => STAGE_RANK[b.fact.stage] - STAGE_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0) || b.seenAt.localeCompare(a.seenAt))
+    .filter((s) => {
+      const who = norm(s.fact.player_last_name!);
+      if (seen.has(who)) return false;
+      seen.add(who);
+      return true;
+    })
+    .slice(0, size);
+  return { window: w, watch };
+}
 
 export const CALLED_PER_DAY = 2;
 export const CALLED_MIN_DAYS = 2;

@@ -5,8 +5,8 @@ import { fetchFeeds, fetchInstagramJournalists, JOURNALIST_NAMES, looksLikeTrans
 import { fetchArticle } from "./article.ts";
 import { reelCover, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, usable } from "./extract.ts";
-import { calledDays, calledOpen, deadlineDue, spendersDue, countdownDue, lineOf, xiDue, type BestXi, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
-import { calledCaption, calledData, deadlineCaption, deadlineData, spendersCaption, spendersData, countdownCaption, countdownReelData, xiCaption, xiData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
+import { openDue, calledDays, calledOpen, deadlineDue, spendersDue, countdownDue, lineOf, xiDue, type BestXi, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
+import { openCaption, openData, calledCaption, calledData, deadlineCaption, deadlineData, spendersCaption, spendersData, countdownCaption, countdownReelData, xiCaption, xiData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import { photoFinder, playerExists, type Photo } from "./photo.ts";
 import { artistRegion, audioSearch, trending } from "./audio.ts";
 import { attachCrests, crestFinder } from "./crest.ts";
@@ -184,6 +184,8 @@ async function run() {
   if (xi) console.log("xi due", xi.window.name);
   const deadline = deadlineDue(state, now);
   if (deadline) console.log("deadline due", deadline.slot, deadline.deals.length);
+  const opening = openDue(state, now);
+  if (opening) console.log("window open due", opening.watch.length);
   const spenders = spendersDue(state, now);
   if (spenders) console.log("spenders due", spenders.week, spenders.clubs.length);
   const countdown = countdownDue(state, now, undefined, force ? 0 : 12);
@@ -191,13 +193,13 @@ async function run() {
   const repostName = env("MIXZONE_REPOST") || (await Deno.readTextFile(`${here}repost.txt`).catch(() => "")).trim();
   const repost = state.reposted?.[repostName.toLowerCase()] ? null : repostStory(state, repostName, now);
   if (repost) console.log("repost", repost.key);
-  if (!repost && stories.length === 0 && reel.length === 0 && weekly.length === 0 && !windowRecap && !countdown && !xi && !deadline && !spenders) {
+  if (!repost && stories.length === 0 && reel.length === 0 && weekly.length === 0 && !windowRecap && !countdown && !xi && !deadline && !spenders && !opening) {
     await saveState(statePath, state);
     console.log("nothing to post");
     return;
   }
 
-  await attachCrests(state, [...(repost ? [repost] : []), ...stories, ...reel, ...weekly, ...(windowRecap?.deals ?? []), ...(countdown?.moves ?? []), ...(xi ? Object.values(xi.lines).flat() : []), ...(deadline?.deals.slice(0, 7) ?? []), ...(spenders?.clubs.flatMap((c) => c.buys.slice(0, 1)) ?? [])], crestFinder());
+  await attachCrests(state, [...(repost ? [repost] : []), ...stories, ...reel, ...weekly, ...(windowRecap?.deals ?? []), ...(countdown?.moves ?? []), ...(xi ? Object.values(xi.lines).flat() : []), ...(deadline?.deals.slice(0, 7) ?? []), ...(opening?.watch ?? []), ...(spenders?.clubs.flatMap((c) => c.buys.slice(0, 1)) ?? [])], crestFinder());
   const stamp = now.toISOString().replace(/[:.]/g, "-");
   const plakat = (s: Story): Promise<[Record<string, unknown>, Photo | null]> => Promise.resolve([templateData(s, now), null]);
   const browser = await Browser.launch(chrome);
@@ -267,7 +269,7 @@ async function run() {
         const plate = await render(browser, "transfer-plakat-feed.html", "feed", top);
         coverUrl = await d.host.upload(`${stamp}/${name}-cover.jpg`, await reelCover(plate, String((top.nach as { farbe?: string }).farbe ?? "")));
       }
-      const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIOS[state.posts.filter((p) => ["reel", "countdown", "called", "deadline", "spenders", "xi"].includes(p.format)).length % REEL_AUDIOS.length];
+      const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIOS[state.posts.filter((p) => ["reel", "countdown", "called", "deadline", "spenders", "xi", "open"].includes(p.format)).length % REEL_AUDIOS.length];
       console.log(`${name} audio`, audio);
       try {
         return await d.ig.publish("reel", [url], caption, audio, coverUrl);
@@ -308,7 +310,7 @@ async function run() {
         const url = await d.host.upload(`${stamp}/xi.mp4`, r.video, "video/mp4");
         const caption = withCredits(xiCaption(xi), stories.map((s) => photos[s.key]));
         const coverUrl = await d.host.upload(`${stamp}/xi-cover.jpg`, image);
-        const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIOS[state.posts.filter((p) => ["reel", "countdown", "called", "deadline", "spenders", "xi"].includes(p.format)).length % REEL_AUDIOS.length];
+        const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIOS[state.posts.filter((p) => ["reel", "countdown", "called", "deadline", "spenders", "xi", "open"].includes(p.format)).length % REEL_AUDIOS.length];
         let mediaId: string;
         try {
           mediaId = await d.ig.publish("reel", [url], caption, audio, coverUrl);
@@ -320,6 +322,19 @@ async function run() {
         console.log("xi posted", mediaId, xi.window.name);
       } catch (error) {
         console.error("xi failed", String(error));
+      }
+    }
+    if (opening) {
+      try {
+        const find = photoFinder();
+        const photos: Record<string, Photo | null> = {};
+        for (const s of opening.watch) photos[s.key] = await find(s.fact).catch(() => null);
+        opening.watch = [...opening.watch.filter((s) => photos[s.key]), ...opening.watch.filter((s) => !photos[s.key])].slice(0, 4);
+        const mediaId = await postReel(opening.watch, openData(opening, photos), withCredits(openCaption(opening), opening.watch.map((s) => photos[s.key])), "open", "window-open.html");
+        state.posts.push({ at: new Date().toISOString(), format: "open", keys: opening.watch.map((s) => s.key), mediaId });
+        console.log("window open posted", mediaId);
+      } catch (error) {
+        console.error("window open failed", String(error));
       }
     }
     if (deadline) {
