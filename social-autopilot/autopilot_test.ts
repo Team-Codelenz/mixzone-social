@@ -59,10 +59,10 @@ Deno.test("story is posted once per stage and roundup needs two moves", () => {
   const now = new Date("2026-12-27T19:30:00Z");
   upsertStory(state, fact(), item, now);
   assertEquals(storiesToPost(state, now).length, 1);
-  state.stories["varga|fc nordhafen"].storyPostedStage = "negotiation";
+  state.stories["varga|nordhafen"].storyPostedStage = "negotiation";
   assertEquals(storiesToPost(state, now).length, 0);
   upsertStory(state, fact({ stage: "rumour" }), item, now);
-  assertEquals(state.stories["varga|fc nordhafen"].fact.stage, "negotiation");
+  assertEquals(state.stories["varga|nordhafen"].fact.stage, "negotiation");
   upsertStory(state, fact({ stage: "done" }), item, now);
   assertEquals(storiesToPost(state, now).length, 1);
   assertEquals(roundupDue(state, now).length, 0);
@@ -769,4 +769,21 @@ Deno.test("Biggest spenders: sonntags im Fenster, Vereine zusammengefasst, Leihe
   state.posts.push({ at: "2027-01-17T17:30:00Z", format: "spenders", keys: [], mediaId: "s" });
   assertEquals(spendersDue(state, new Date("2027-01-17T19:00:00Z")), null);
   assertEquals(spendersDue(state, new Date("2027-02-07T18:00:00Z")), null);
+});
+
+Deno.test("keine Doppelung durch Schreibweisen: Yıldız/Yildiz und PSG/Paris Saint-Germain sind derselbe Wechsel", async () => {
+  const { storyKey, rekey } = await import("./plan.ts");
+  assertEquals(storyKey(fact({ player_last_name: "Yıldız", to_club: "PSG" })), storyKey(fact({ player_last_name: "Yildiz", to_club: "Paris Saint-Germain" })));
+  const state = emptyState();
+  const at = new Date("2027-01-05T10:00:00Z");
+  const first = upsertStory(state, fact({ player_last_name: "Yildiz", to_club: "Paris Saint-Germain", stage: "negotiation" }), item, at);
+  first.inReel = true;
+  const again = upsertStory(state, fact({ player_last_name: "Yıldız", to_club: "PSG", stage: "negotiation" }), item, at);
+  assertEquals(again.inReel, true);
+  assertEquals(Object.keys(state.stories).length, 1);
+  state.stories["y ld z|psg"] = { ...first, key: "y ld z|psg", fact: { ...first.fact, player_last_name: "Yıldız", to_club: "PSG" }, inReel: true };
+  state.stories["yildiz|paris saint germain"] = { ...first, key: "yildiz|paris saint germain", inReel: false };
+  rekey(state);
+  assertEquals(Object.keys(state.stories).length, 1);
+  assertEquals(Object.values(state.stories)[0].inReel, true);
 });

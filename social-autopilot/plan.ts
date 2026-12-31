@@ -109,11 +109,11 @@ export function emptyState(): State {
 }
 
 export function norm(s: string): string {
-  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/ı/g, "i").replace(/ø/g, "o").replace(/ł/g, "l").replace(/ß/g, "ss").replace(/æ/g, "ae").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
 export function storyKey(f: TransferFact): string {
-  return `${norm(f.player_last_name ?? "")}|${norm(f.to_club ?? "")}`;
+  return `${norm(f.player_last_name ?? "")}|${clubKey(f.to_club ?? "")}`;
 }
 
 export function viennaParts(d: Date): { day: string; hour: number } {
@@ -390,7 +390,7 @@ const CLUB_ALIAS: Record<string, string> = {
   "man utd": "manchester united", "man united": "manchester united", "man city": "manchester city", "spurs": "tottenham hotspur",
   "tottenham": "tottenham hotspur", "newcastle": "newcastle united", "wolves": "wolverhampton wanderers", "brighton": "brighton hove albion",
   "west ham": "west ham united", "inter": "inter milan", "internazionale": "inter milan", "bayern": "bayern munich", "fc bayern munchen": "bayern munich",
-  "bayern munchen": "bayern munich", "psg": "paris saint germain", "atletico": "atletico madrid", "barca": "barcelona", "juve": "juventus",
+  "bayern munchen": "bayern munich", "psg": "paris saint germain", "paris sg": "paris saint germain", "paris st germain": "paris saint germain", "paris": "paris saint germain", "atletico": "atletico madrid", "barca": "barcelona", "juve": "juventus",
   "leeds": "leeds united", "leicester": "leicester city", "nottingham forest": "nottingham forest", "forest": "nottingham forest",
 };
 
@@ -568,7 +568,36 @@ export function weeklyDue(state: State, now: Date, hour = 9, size = 5): Story[] 
   return deals.length >= 3 ? deals : [];
 }
 
+export function rekey(state: State): void {
+  const merged: Record<string, Story> = {};
+  for (const s of Object.values(state.stories)) {
+    const key = storyKey(s.fact);
+    const other = merged[key];
+    const story = { ...s, key };
+    if (!other) {
+      merged[key] = story;
+      continue;
+    }
+    const [hi, lo] = STAGE_RANK[story.fact.stage] >= STAGE_RANK[other.fact.stage] ? [story, other] : [other, story];
+    merged[key] = {
+      ...hi,
+      inReel: hi.inReel || (lo.inReel && lo.fact.stage === hi.fact.stage),
+      storyPostedStage: hi.storyPostedStage ?? (lo.fact.stage === hi.fact.stage ? lo.storyPostedStage : null),
+      fees: { ...lo.fees, ...hi.fees },
+      rumourAt: hi.rumourAt ?? lo.rumourAt,
+    };
+  }
+  state.stories = merged;
+  const deals: Record<string, Story> = {};
+  for (const d of Object.values(state.deals ?? {})) {
+    const key = storyKey(d.fact);
+    deals[key] = { ...d, key, fees: { ...deals[key]?.fees, ...d.fees } };
+  }
+  if (state.deals) state.deals = deals;
+}
+
 export function prune(state: State, now: Date): void {
+  rekey(state);
   collectDeals(state);
   const dealCutoff = now.getTime() - 200 * 86400_000;
   for (const [k, d] of Object.entries(state.deals ?? {})) if (new Date(d.seenAt).getTime() < dealCutoff) delete state.deals![k];
