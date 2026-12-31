@@ -509,7 +509,7 @@ async function reelIssue(day: string, url: string, caption: string): Promise<str
 async function logStats(token: string, igUser: string, version: string) {
   try {
     const list = new URL(`https://graph.facebook.com/${version}/${igUser}/media`);
-    list.searchParams.set("fields", "id,media_type,media_product_type,timestamp,like_count,comments_count,permalink");
+    list.searchParams.set("fields", "id,media_type,media_product_type,timestamp,like_count,comments_count,permalink,caption");
     list.searchParams.set("limit", "12");
     list.searchParams.set("access_token", token);
     const res = await fetch(list);
@@ -520,12 +520,12 @@ async function logStats(token: string, igUser: string, version: string) {
     }
     for (const m of body.data ?? []) {
       const ins = new URL(`https://graph.facebook.com/${version}/${m.id}/insights`);
-      ins.searchParams.set("metric", "views,reach,saved,shares,total_interactions");
+      ins.searchParams.set("metric", m.media_product_type === "REELS" ? "views,reach,saved,shares,total_interactions,ig_reels_avg_watch_time" : "views,reach,saved,shares,total_interactions");
       ins.searchParams.set("access_token", token);
       const r = await fetch(ins);
       const ib = await r.json() as { data?: { name: string; values?: { value: number }[] }[]; error?: { message?: string } };
       const vals = r.ok ? (ib.data ?? []).map((x) => `${x.name}=${x.values?.[0]?.value ?? "?"}`).join(" ") : `insights ${r.status} ${ib.error?.message ?? ""}`.slice(0, 200);
-      console.log("stats:", m.timestamp, m.media_product_type, m.media_type, `likes=${m.like_count ?? "?"}`, vals);
+      console.log("stats:", m.timestamp, m.media_product_type, m.media_type, `likes=${m.like_count ?? "?"}`, vals, String(m.caption ?? "").split("\n")[0].slice(0, 70));
     }
     const acc = new URL(`https://graph.facebook.com/${version}/${igUser}/insights`);
     acc.searchParams.set("metric", "reach,views,follows_and_unfollows");
