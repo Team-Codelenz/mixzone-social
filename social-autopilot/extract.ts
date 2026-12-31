@@ -138,6 +138,25 @@ export function usable(f: TransferFact): boolean {
     f.from_club.toLowerCase() !== f.to_club.toLowerCase() && f.summary.length > 20;
 }
 
+export function skipReason(f: TransferFact): string {
+  if (!f.is_transfer) return "no transfer";
+  if (f.uncertain) return "uncertain";
+  if (!f.player_last_name) return "no player";
+  if (!f.from_club) return "no from club";
+  if (!f.to_club) return "no to club";
+  if (f.from_club.toLowerCase() === f.to_club.toLowerCase()) return "same club";
+  if (f.summary.length <= 20) return "short summary";
+  return "ok";
+}
+
+export function trustHereWeGo(item: NewsItem, facts: TransferFact[]): TransferFact[] {
+  const romano = item.source === "Fabrizio Romano" && /instagram\.com/.test(item.link) && /here we go/i.test(`${item.title} ${item.summary}`);
+  if (!romano) return facts;
+  return facts.map((f) =>
+    f.is_transfer && f.uncertain && f.stage === "done" && f.player_last_name && f.from_club && f.to_club ? { ...f, uncertain: false } : f
+  );
+}
+
 export function claudeExtractor(apiKey: string): Extractor {
   const client = new Anthropic({ apiKey });
   return async (item, article = "") => {

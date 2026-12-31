@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { instagramItems, journalistItems, looksLikeTransfer, parseRss } from "./rss.ts";
-import { sanitize, type TransferFact, usable } from "./extract.ts";
+import { sanitize, skipReason, type TransferFact, trustHereWeGo, usable } from "./extract.ts";
 import { emptyState, isFresh, prune, roundupDue, storiesToPost, upsertStory } from "./plan.ts";
 import { clubCode, roundupCaption, templateData, viennaStamp, withCredits } from "./content.ts";
 import { acceptable, photoFinder, toPhoto } from "./photo.ts";
@@ -804,4 +804,15 @@ Deno.test("Eröffnung: am ersten Fenstertag ab 11 Uhr einmal, mit offenen Gerüc
   assert(openCaption(o).includes("Deadline Day on 1 Feb"));
   state.posts.push({ at: "2027-01-01T10:05:00Z", format: "open", keys: [], mediaId: "o" });
   assertEquals(openDue(state, new Date("2027-01-01T12:00:00Z")), null);
+});
+
+Deno.test("Romano here we go on Instagram is trusted, others stay uncertain", () => {
+  const f = { is_transfer: true, player_first_name: "JJ", player_last_name: "Gabriel", position: null, age: 16, from_club: "Manchester United", to_club: "Real Madrid", fee_millions: null, fee_currency: null, is_loan: false, stage: "done", league: null, from_color: null, to_color: null, summary: "Real Madrid sign JJ Gabriel from Manchester United.", uncertain: true } as TransferFact;
+  const ig = { id: "IG2|1", source: "Fabrizio Romano", title: "🚨 HERE WE GO! JJ GABRIEL SIGNS IN AS REAL MADRID PLAYER", summary: "", link: "https://www.instagram.com/p/x", published: "" };
+  assertEquals(skipReason(f), "uncertain");
+  assert(usable(trustHereWeGo(ig, [f])[0]));
+  assert(!usable(trustHereWeGo({ ...ig, source: "Some Blog" }, [f])[0]));
+  assert(!usable(trustHereWeGo({ ...ig, title: "Gabriel close to Real Madrid" }, [f])[0]));
+  assert(!usable(trustHereWeGo(ig, [{ ...f, stage: "rumour" }])[0]));
+  assert(!usable(trustHereWeGo(ig, [{ ...f, from_club: null }])[0]));
 });
