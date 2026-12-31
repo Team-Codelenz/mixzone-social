@@ -94,9 +94,9 @@ jobs:
 
   next:
     needs: run
-    if: always() && github.event_name == 'workflow_dispatch' && !inputs.dry && inputs.chain
+    if: always() && ((github.event_name == 'workflow_dispatch' && !inputs.dry && inputs.chain) || github.event_name == 'schedule')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       actions: write
     steps:
@@ -104,5 +104,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sleep 240
-          gh workflow run insta-autopilot.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f dry=false -f chain=true
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            alive=$(gh run list -R "${{ github.repository }}" -w insta-autopilot.yml -e workflow_dispatch -L 20 --json status -q '[.[] | select(.status != "completed")] | length')
+            if [ "$alive" != "0" ]; then echo "chain alive"; exit 0; fi
+            echo "chain dead, restarting"
+          else
+            sleep 240
+          fi
+          for i in 1 2 3 4 5 6 7 8; do
+            gh workflow run insta-autopilot.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f dry=false -f chain=true && exit 0
+            echo "dispatch failed, retry $i"
+            sleep 45
+          done
+          exit 1
