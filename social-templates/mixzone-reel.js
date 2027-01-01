@@ -1,6 +1,6 @@
 (function () {
   const D = window.MIXZONE_DATA || DATA;
-  const BREAK = D.hookless ? 8 : 3.2;
+  const BREAK = D.hookless ? (D.cd ? 8 : 7) : 3.2;
   const HOOK = D.hookless ? (D.moves && D.moves.length ? BREAK : 0) : D.hookSeconds || (D.mode === "countdown" ? 3.0 : 2.4);
   const MOVE = 4.5;
   const LEAD = 1.4;
@@ -19,7 +19,7 @@
   const ARROW = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
   const moves = (D.moves || []).slice(0, D.mode === "countdown" ? 5 : 4);
   const TAIL = D.hookless ? 0 : OUTRO;
-  const FOLLOW = D.hookless && !D.noFollow ? 1.7 : 0;
+  const FOLLOW = D.hookless && !D.noFollow ? (D.cd ? 1.7 : 1.4) : 0;
   const cards = D.hookless ? [] : moves;
   const total = HOOK + cards.length * MOVE + TAIL + FOLLOW;
   const root = document.getElementById("reel");
@@ -111,7 +111,7 @@
       (ph ? '<div class="abs br-photo"><img src="' + esc(m0.foto.url) + '" alt=""></div><div class="abs br-shade"></div>' + (m0.foto.credit ? '<p class="abs br-credit">' + esc(m0.foto.credit) + "</p>" : "") : "") +
       '<div class="abs br-bar' + (m0.stufe === "geplatzt" ? " off" : "") + '"><i></i><span>' + esc(KICK[m0.stufe] || KICK.geruecht) + "</span></div>" +
       '<div class="abs br-mid"><p class="br-head">' + breaking(m0) + "</p></div>" +
-      (m0.kontext ? '<p class="abs br-ctx">' + esc(m0.kontext) + "</p>" : "") +
+      (m0.kontext ? '<p class="abs br-ctx">' + String(m0.kontext).split(/\s+/).map(function (w) { return "<span>" + esc(w) + "</span>"; }).join(" ") + "</p>" : "") +
       '<div class="abs br-clubs">' + side(m0.von) + '<div class="br-fee"><b>' + esc(feeText(m0)) + "</b><small>" + esc(feeCap(m0)) + "</small></div>" + side(m0.nach) + "</div>" +
       '<p class="abs br-src">Reported by <b>' + esc(m0.quelle) + "</b></p>" +
       '<div class="abs br-mark"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div>' +
@@ -164,7 +164,7 @@
     "</section>";
   if (FOLLOW > 0) html += '<div class="fw"><div class="fw-dim"></div>' +
     '<div class="fw-bell"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></div>' +
-    '<p class="fw-big">Follow</p><p class="fw-sub">for every deal</p><p class="fw-handle">@mixzone_transfer</p>' +
+    '<p class="fw-big">Follow</p><p class="fw-sub">for daily transfer news</p><p class="fw-handle">@mixzone_transfer</p>' +
     '<svg class="fw-arrow" viewBox="0 0 400 300" aria-hidden="true"><path d="M360 20 C 300 160, 160 230, 40 260"/><path d="M40 260 l 46 -34 M40 260 l 54 12"/></svg>' +
     "</div>";
   root.innerHTML = html;
@@ -256,6 +256,57 @@
   function q(sc, sel) { return sc.querySelector(sel); }
 
   function brk(sc, t) {
+    if (sc.classList.contains("cd")) return brkStill(sc, t);
+    const bar = q(sc, ".br-bar");
+    const ph = !!q(sc, ".br-photo");
+    const barTop = parseFloat(getComputedStyle(bar).top) + bar.offsetHeight / 2;
+    const startY = ph ? 630 : 960;
+    let p = inOut(prog(t, 1.2, 0.5));
+    bar.style.transform = "translateY(" + ((startY - barTop) * (1 - p)) + "px) scale(" + (1.5 - 0.5 * p + 0.05 * Math.sin(Math.min(t, 1.2) * Math.PI * 4) * (1 - p)) + ")";
+    q(sc, ".br-bar i").style.opacity = 0.35 + 0.65 * Math.abs(Math.cos(t * 5));
+    const im = q(sc, ".br-photo img");
+    if (im) im.style.transform = "scale(" + (1.16 - 0.06 * outCubic(prog(t, 0, 0.6)) + 0.07 * clamp(t / BREAK)) + ")";
+    const cr = q(sc, ".br-credit");
+    if (cr) cr.style.opacity = clamp(prog(t, 1.7, 0.3));
+    const head = q(sc, ".br-head");
+    p = outBack(prog(t, 0.4, 0.35));
+    head.style.opacity = clamp(prog(t, 0.4, 0.1));
+    head.style.transform = "scale(" + (0.82 + 0.18 * Math.max(0, p)) + ")";
+    const sides = sc.querySelectorAll(".br-side");
+    if (sides.length === 2) {
+      p = outQuint(prog(t, 1.9, 0.5));
+      set(sides[0], -520 * (1 - p), 0, 1, clamp(p * 1.5));
+      p = outQuint(prog(t, 2.1, 0.5));
+      set(sides[1], 520 * (1 - p), 0, 1, clamp(p * 1.5));
+    }
+    const fee = q(sc, ".br-fee");
+    if (fee) {
+      p = outBack(prog(t, 2.6, 0.4));
+      set(fee, 0, 0, 0.4 + 0.6 * Math.max(0, p), clamp(prog(t, 2.6, 0.15)));
+      const b = q(fee, "b");
+      const target = Number(b.dataset.v || (/^€[0-9.]+m$/.test(b.textContent) ? b.textContent.replace(/[^0-9.]/g, "") : NaN));
+      if (!isNaN(target)) {
+        b.dataset.v = target;
+        const val = target * outCubic(prog(t, 2.6, 1.1));
+        b.textContent = "€" + (target % 1 === 0 ? Math.round(val) : Math.round(val * 10) / 10) + "m";
+      }
+    }
+    const words = sc.querySelectorAll(".br-ctx span");
+    const ctxEnd = words.length ? 5.3 : 3.9;
+    words.forEach(function (w, i) {
+      const a = 3.7 + (1.4 * i) / Math.max(1, words.length);
+      const pw = outCubic(prog(t, a, 0.25));
+      set(w, 0, 18 * (1 - pw), 1, pw);
+      w.style.display = "inline-block";
+    });
+    p = outCubic(prog(t, ctxEnd, 0.4));
+    set(q(sc, ".br-src"), 0, 24 * (1 - p), 1, p);
+    p = outCubic(prog(t, 1.7, 0.4));
+    const mk = q(sc, ".br-mark");
+    if (mk) mk.style.opacity = p;
+  }
+
+  function brkStill(sc, t) {
     const wave = Math.sin(Math.PI * Math.min(t, BREAK) / BREAK);
     const z = 1 + 0.03 * wave;
     const im = q(sc, ".br-photo img");
