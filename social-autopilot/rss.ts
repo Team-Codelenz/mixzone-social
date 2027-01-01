@@ -159,14 +159,12 @@ export const INSTAGRAM_JOURNALISTS: Record<string, string> = {
 export const INSTAGRAM_CLUBS: Record<string, string> = {
   realmadrid: "Real Madrid",
   fcbarcelona: "FC Barcelona",
-  manchesterunited: "Manchester United",
   mancity: "Manchester City",
   liverpoolfc: "Liverpool FC",
   arsenal: "Arsenal",
   chelseafc: "Chelsea FC",
   spursofficial: "Tottenham Hotspur",
-  newcastleunited: "Newcastle United",
-  avfcofficial: "Aston Villa",
+  nufc: "Newcastle United",
   fcbayern: "FC Bayern",
   bvb09: "Borussia Dortmund",
   psg: "Paris Saint-Germain",
@@ -174,9 +172,8 @@ export const INSTAGRAM_CLUBS: Record<string, string> = {
   inter: "Inter",
   acmilan: "AC Milan",
   officialsscnapoli: "Napoli",
-  asroma: "AS Roma",
+  officialasroma: "AS Roma",
   atleticodemadrid: "Atlético de Madrid",
-  alnassrfc: "Al Nassr",
 };
 
 export function clubBatch(now: Date, clubs: Record<string, string> = INSTAGRAM_CLUBS, size = 5): Record<string, string> {
