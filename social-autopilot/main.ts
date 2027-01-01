@@ -285,7 +285,7 @@ async function run() {
     const crossPost = async (post: CrossPost) => {
       const ghToken = env("GITHUB_TOKEN");
       const repo = env("GITHUB_REPOSITORY");
-      if (ghToken && repo) {
+      if (ghToken && repo && env("MIXZONE_TIKTOK_NOTES") === "1") {
         await tiktokNote(state, now, post, ghToken, repo).then((u) => console.log("tiktok note", u)).catch((e) => console.error("tiktok note failed", String(e).slice(0, 300)));
       }
       const yt = [env("YOUTUBE_CLIENT_ID"), env("YOUTUBE_CLIENT_SECRET"), env("YOUTUBE_REFRESH_TOKEN")];
