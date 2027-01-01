@@ -852,3 +852,27 @@ Deno.test("Vereinskonten werden reihum geprüft, alle 20 innerhalb von 20 Minute
   assertEquals(seen.size, Object.keys(INSTAGRAM_CLUBS).length);
   assertEquals(Object.values(clubBatch(new Date(Date.UTC(2027, 0, 2, 10, 0))))[0].endsWith("(official)"), true);
 });
+
+Deno.test("Free Agent: FA statt altem Verein, ohne Wappen und Hashtag", async () => {
+  const { freeAgentMoves } = await import("./extract.ts");
+  const { hashtags } = await import("./content.ts");
+  const it = { ...item, title: "🚨 HERE WE GO! ALEXIS SANCHEZ AGREES MOVE TO UNIVERSIDAD DE CHILE AS FREE AGENT", summary: "" };
+  const [f] = freeAgentMoves(it, [fact({ player_first_name: "Alexis", player_last_name: "Sanchez", from_club: "CF Montreal", to_club: "Universidad de Chile", stage: "done" })]);
+  assertEquals(f.from_club, "Free agent");
+  const s = upsertStory(emptyState(), f, it, new Date("2027-01-01T15:00:00Z"));
+  const d = templateData(s, new Date("2027-01-01T15:00:00Z")) as Record<string, any>;
+  assertEquals(d.von.kurz, "FA");
+  assertEquals(d.von.wappen, null);
+  assert(!hashtags([s]).includes("Free"));
+  const two = freeAgentMoves(it, [fact({ from_club: "Chelsea" }), fact({ player_last_name: "Other", from_club: "Arsenal" })]);
+  assertEquals(two.map((x) => x.from_club), ["Chelsea", "Arsenal"]);
+});
+
+Deno.test("Reel wartet nicht auf ein neues Foto, älteres freies Foto reicht", async () => {
+  const { anyPhoto, pickWithPhoto } = await import("./main.ts");
+  const state = emptyState();
+  const s = upsertStory(state, fact(), item, new Date("2027-01-01T15:00:00Z"));
+  const old = { url: "u", artist: "a", license: "CC BY-SA 3.0", credit: "c", caption: "c" };
+  const pick = await pickWithPhoto(state, [s], anyPhoto(async () => null, async () => old));
+  assertEquals(pick?.photo, old);
+});

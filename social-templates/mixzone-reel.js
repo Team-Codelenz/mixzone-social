@@ -78,10 +78,11 @@
   function feeText(m) {
     if (m.abloese && m.abloese.mio != null) return "€" + m.abloese.mio + "m";
     if (m.abloese && m.abloese.text === "Loan") return "Loan";
+    if (m.abloese && m.abloese.text === "Free") return "Free";
     return "tbc";
   }
   function feeCap(m) {
-    return m.abloese && m.abloese.mio != null ? "Reported fee" : m.abloese && m.abloese.text === "Loan" ? "Deal type" : "Fee";
+    return m.abloese && m.abloese.mio != null ? "Reported fee" : m.abloese && (m.abloese.text === "Loan" || m.abloese.text === "Free") ? "Deal type" : "Fee";
   }
   function side(c) {
     const inner = c.wappen ? '<img src="' + esc(c.wappen) + '" alt="">' : '<b style="color:' + txt(c.farbe) + '">' + esc(c.kurz) + "</b>";

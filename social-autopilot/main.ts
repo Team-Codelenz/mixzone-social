@@ -4,7 +4,7 @@ import { instagramPublisher, type InstagramPublisher, mockInstagramPublisher } f
 import { clubBatch, fetchFeeds, fetchInstagramJournalists, JOURNALIST_NAMES, looksLikeTransfer } from "./rss.ts";
 import { fetchArticle } from "./article.ts";
 import { reelCover, renderReel } from "./reel.ts";
-import { claudeExtractor, type Extractor, mockExtractor, skipReason, trustHereWeGo, usable } from "./extract.ts";
+import { claudeExtractor, type Extractor, freeAgentMoves, mockExtractor, skipReason, trustHereWeGo, usable } from "./extract.ts";
 import { openDue, calledDays, calledOpen, deadlineDue, spendersDue, countdownDue, lineOf, xiDue, type BestXi, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
 import { openCaption, openData, calledCaption, calledData, deadlineCaption, deadlineData, spendersCaption, spendersData, countdownCaption, countdownReelData, xiCaption, xiData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import { photoFinder, playerExists, type Photo } from "./photo.ts";
@@ -153,7 +153,7 @@ async function run() {
     let facts;
     const article = /news\.google\.com|instagram\.com/.test(it.link) ? "" : await fetchArticle(it.link);
     try {
-      facts = trustHereWeGo(it, await d.extract(it, article));
+      facts = freeAgentMoves(it, trustHereWeGo(it, await d.extract(it, article)));
     } catch (error) {
       console.error("extract stopped, items stay unseen:", String(error).slice(0, 200));
       break;
@@ -404,7 +404,7 @@ async function run() {
     if (quota !== null && quota >= LIMITS.apiPerDay) console.log("reel paused, instagram quota", quota);
     if (reel.length && (quota === null || quota < LIMITS.apiPerDay)) {
       try {
-        const pick = await pickWithPhoto(state, reel, photoFinder(), now);
+        const pick = await pickWithPhoto(state, reel, anyPhoto(photoFinder(), photoFinder(fetch, undefined, true)), now);
         if (!pick) {
           console.log("reel waiting for a story with photo", reel.length);
         } else {
@@ -456,6 +456,10 @@ export function repostStory(state: State, name: string, now: Date): Story | null
   return Object.values(state.stories)
     .filter((s) => (s.fact.player_last_name ?? "").toLowerCase() === want && new Date(s.seenAt).getTime() >= cutoff)
     .sort((a, b) => b.seenAt.localeCompare(a.seenAt))[0] ?? null;
+}
+
+export function anyPhoto(strict: (f: Story["fact"]) => Promise<Photo | null>, loose: (f: Story["fact"]) => Promise<Photo | null>) {
+  return async (f: Story["fact"]): Promise<Photo | null> => (await strict(f).catch(() => null)) ?? (await loose(f).catch(() => null));
 }
 
 export async function pickWithPhoto(state: State, stories: Story[], find: (f: Story["fact"]) => Promise<Photo | null>, now = new Date()): Promise<{ story: Story; photo: Photo } | null> {

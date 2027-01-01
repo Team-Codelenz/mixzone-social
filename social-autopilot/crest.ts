@@ -1,3 +1,4 @@
+import { isFreeAgent } from "./extract.ts";
 import type { State, Story } from "./plan.ts";
 
 interface Team {
@@ -121,7 +122,7 @@ export async function attachCrests(state: State, stories: Story[], find: (name: 
   for (const s of stories) {
     for (const side of ["from", "to"] as const) {
       const name = side === "from" ? s.fact.from_club : s.fact.to_club;
-      if (!name) continue;
+      if (!name || isFreeAgent(name)) continue;
       const k = crestKey(name);
       const known = state.crests[k];
       const stale = known && (known.v !== VERSION || (known.url === null && now.getTime() - new Date(known.at).getTime() > RETRY_MS));

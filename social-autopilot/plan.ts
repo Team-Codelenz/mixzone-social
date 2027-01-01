@@ -274,7 +274,7 @@ export function reelSlotDue(state: State, now: Date, limits: Limits = LIMITS, si
   const cutoff = now.getTime() - 6 * 3600_000;
   return Object.values(state.stories)
     .filter((s) => !s.inReel && s.fact.stage !== "collapsed" && !reelRepeat(state, s, now) && new Date(s.seenAt).getTime() >= cutoff)
-    .sort((a, b) => STAGE_RANK[b.fact.stage] - STAGE_RANK[a.fact.stage] || (b.fact.fee_millions ?? 0) - (a.fact.fee_millions ?? 0))
+    .sort((a, b) => STAGE_RANK[b.fact.stage] - STAGE_RANK[a.fact.stage] || b.seenAt.localeCompare(a.seenAt))
     .slice(0, size);
 }
 

@@ -89,7 +89,7 @@ You get an item from a news feed: its headline and teaser, and usually the artic
 Return one entry in moves for every concrete player transfer between two named clubs that the text reports, at most 8, the most prominent first. Return an empty list when there is none. For each move extract:
 - the player's first and last name, position and age if given; a player known by a single name (like "Andre", "Vinicius" or "Rodri") gets that name as last name and null as first name
 - nationality: the country the player represents, as its common English name like "Turkey", "Brazil" or "England", from the text or from your own knowledge when you are sure, otherwise null
-- the club the player leaves (from_club) and the club he would join (to_club), with their common English names
+- the club the player leaves (from_club) and the club he would join (to_club), with their common English names; when the player joins as a free agent without a club, from_club is exactly "Free agent"
 - fee_millions: the reported fee in millions exactly as written in the text, and fee_currency: the currency it is written in (EUR, GBP or USD); both null when no fee is reported
 - is_loan when the move is a loan
 - the stage: rumour (interest, links, first contact), negotiation (talks, bids, offers, a bid rejected), done (an agreement between the clubs or personal terms agreed and a medical booked), confirmed (a club has officially announced it), collapsed (the move is off)
@@ -147,6 +147,17 @@ export function skipReason(f: TransferFact): string {
   if (f.from_club.toLowerCase() === f.to_club.toLowerCase()) return "same club";
   if (f.summary.length <= 20) return "short summary";
   return "ok";
+}
+
+export const FREE_AGENT = "Free agent";
+
+export function isFreeAgent(club: string | null | undefined): boolean {
+  return !!club && /^(free agent|free|unattached|without (a )?club|no club|clubless)$/i.test(club.trim());
+}
+
+export function freeAgentMoves(item: NewsItem, facts: TransferFact[]): TransferFact[] {
+  const free = /\bfree agents?\b|\bunattached\b|\bwithout a club\b/i.test(`${item.title} ${item.summary}`);
+  return facts.map((f) => isFreeAgent(f.from_club) || (free && facts.length === 1) ? { ...f, from_club: FREE_AGENT, from_color: null } : f);
 }
 
 export function trustHereWeGo(item: NewsItem, facts: TransferFact[]): TransferFact[] {

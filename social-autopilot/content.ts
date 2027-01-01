@@ -1,4 +1,4 @@
-import type { Stage, TransferFact } from "./extract.ts";
+import { isFreeAgent, type Stage, type TransferFact } from "./extract.ts";
 import type { BestXi, Countdown, DeadlineDay, Line, Spenders, Story, WindowOpen } from "./plan.ts";
 import type { Photo } from "./photo.ts";
 
@@ -80,9 +80,9 @@ export function templateData(story: Story, now: Date): Record<string, unknown> {
     stufe: STUFE[f.stage],
     zeit: viennaStamp(now),
     spieler: { vorname: f.player_first_name ?? "", nachname: f.player_last_name, info: playerInfo(f) },
-    von: { kurz: clubCode(f.from_club!), name: f.from_club, farbe: from, wappen: story.crests?.from ?? null },
+    von: isFreeAgent(f.from_club) ? FA_BOX : { kurz: clubCode(f.from_club!), name: f.from_club, farbe: from, wappen: story.crests?.from ?? null },
     nach: { kurz: clubCode(f.to_club!), name: f.to_club, farbe: to, wappen: story.crests?.to ?? null },
-    abloese: f.is_loan ? { mio: null, text: "Loan" } : { mio: f.fee_millions, text: "Reported fee" },
+    abloese: f.is_loan ? { mio: null, text: "Loan" } : isFreeAgent(f.from_club) && !f.fee_millions ? { mio: null, text: "Free" } : { mio: f.fee_millions, text: "Reported fee" },
     quelle: { name: story.source, medium: true },
     zusammenfassung: f.summary,
     fussnote: `Reported by ${story.source}. Summary by Mixzone.`,
@@ -128,7 +128,7 @@ function clubKey(name: string): string {
 }
 
 function clubTag(name: string | null): string | null {
-  if (!name) return null;
+  if (!name || isFreeAgent(name)) return null;
   const known = CLUB_TAG[clubKey(name)];
   if (known) return known;
   const words = name
@@ -155,7 +155,7 @@ export function playerTag(first: string | null, last: string | null): string | n
 }
 
 function searchLine(stories: Story[]): string {
-  const clubs = [...new Set(stories.flatMap((s) => [s.fact.to_club, s.fact.from_club]).filter((c): c is string => !!c))].slice(0, 4);
+  const clubs = [...new Set(stories.flatMap((s) => [s.fact.to_club, s.fact.from_club]).filter((c): c is string => !!c && !isFreeAgent(c)))].slice(0, 4);
   return clubs.map((c) => `${c} transfer news`).join(" · ");
 }
 
@@ -166,13 +166,13 @@ function fullName(f: TransferFact): string {
 function line(s: Story): string {
   const f = s.fact;
   const fee = f.is_loan ? "loan" : f.fee_millions ? `€${f.fee_millions}m` : "fee tbc";
-  return `${STAGE_WORD[f.stage]}: ${fullName(f)}, ${f.from_club} to ${f.to_club} (${fee}). Source: ${s.source}.`;
+  return `${STAGE_WORD[f.stage]}: ${fullName(f)}, ${isFreeAgent(f.from_club) ? "free agent" : f.from_club} to ${f.to_club} (${fee}). Source: ${s.source}.`;
 }
 
 function hook(s: Story): string {
   const f = s.fact;
   const name = fullName(f);
-  const from = f.from_club ? ` from ${f.from_club}` : "";
+  const from = isFreeAgent(f.from_club) ? " as a free agent" : f.from_club ? ` from ${f.from_club}` : "";
   if (f.stage === "confirmed") return `Official: ${name} joins ${f.to_club}${from}.`;
   if (f.stage === "done") return `Agreed: ${name} to ${f.to_club}${from}.`;
   if (f.stage === "negotiation") return `${name} to ${f.to_club}: talks underway${f.from_club ? ` with ${f.from_club}` : ""}.`;
@@ -187,7 +187,7 @@ function fanOf(club: string | null): string {
 
 function question(s: Story): string {
   const f = s.fact;
-  if (f.stage === "collapsed") return `Where should ${f.player_last_name} go next?\nSend this to ${fanOf(f.from_club ?? f.to_club)}.`;
+  if (f.stage === "collapsed") return `Where should ${f.player_last_name} go next?\nSend this to ${fanOf(isFreeAgent(f.from_club) ? f.to_club : f.from_club ?? f.to_club)}.`;
   if (f.stage === "rumour") return `Would you want ${f.player_last_name} at ${f.to_club}?\nSend this to ${fanOf(f.to_club)}.`;
   return `Good move for ${f.to_club}?\nSend this to ${fanOf(f.to_club)}.`;
 }
@@ -454,7 +454,10 @@ function shortDate(d: Date): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", day: "numeric", month: "short" }).format(d);
 }
 
+const FA_BOX = { kurz: "FA", name: "Free agent", farbe: "#2B2F45", wappen: null };
+
 function clubBox(name: string, given: string | null, crest: string | null | undefined): Record<string, unknown> {
+  if (isFreeAgent(name)) return FA_BOX;
   return { kurz: clubCode(name), name, farbe: clubColor(name, given), wappen: crest ?? null };
 }
 
