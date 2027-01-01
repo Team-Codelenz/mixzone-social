@@ -832,3 +832,15 @@ Deno.test("cross post texts stay within platform limits", async () => {
   assert(!youtubeAllowed(state, now, 2));
   assert(youtubeAllowed(state, new Date("2027-01-03T12:00:00Z"), 2));
 });
+
+Deno.test("Official kommt nur als Reel, wenn das Agreed-Reel mindestens 24 Stunden alt ist", async () => {
+  const { reelRepeat } = await import("./plan.ts");
+  const state = emptyState();
+  const t0 = new Date("2027-01-02T10:00:00Z");
+  const a = upsertStory(state, fact({ stage: "done", player_last_name: "Rep", to_club: "Real Madrid" }), item, t0);
+  state.posts.push({ at: t0.toISOString(), format: "reel", keys: [a.key], mediaId: "m" });
+  const b = upsertStory(state, fact({ stage: "confirmed", player_last_name: "Rep", to_club: "Real Madrid" }), item, new Date("2027-01-02T20:00:00Z"));
+  assert(reelRepeat(state, b, new Date("2027-01-02T20:00:00Z")));
+  assert(!reelRepeat(state, b, new Date("2027-01-03T10:30:00Z")));
+  assert(!reelRepeat(state, a, new Date("2027-01-02T20:00:00Z")));
+});
