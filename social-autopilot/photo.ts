@@ -113,6 +113,11 @@ export function bornYear(desc: string): number | null {
 }
 
 export async function leadImage(name: string, fetcher: Fetcher, clubs: string[] = [], age: number | null = null, now = new Date()): Promise<string | null> {
+  const page = await playerPage(name, fetcher, clubs, age, now);
+  return page?.pageimage ? String(page.pageimage) : null;
+}
+
+export async function playerPage(name: string, fetcher: Fetcher, clubs: string[] = [], age: number | null = null, now = new Date()): Promise<Record<string, unknown> | null> {
   const known = clubs.filter(Boolean).map((c) => `"${c.replace(/"/g, "")}"`);
   if (!known.length) return null;
   const parts = plain(name).split(" ").filter((t) => t.length > 1);
@@ -135,7 +140,13 @@ export async function leadImage(name: string, fetcher: Fetcher, clubs: string[] 
     if (sure.length > 1 || namesakes.length > 1) console.log("photo ambiguous", name, sure.map((p) => p.title).join(" | ") || namesakes.map((p) => p.title).join(" | "));
     return null;
   }
-  return sure[0].pageimage ? String(sure[0].pageimage) : null;
+  return sure[0];
+}
+
+export async function wikitext(title: string, fetcher: Fetcher = fetch): Promise<string> {
+  const url = "https://en.wikipedia.org/w/api.php?" + new URLSearchParams({ action: "query", format: "json", formatversion: "2", prop: "revisions", rvprop: "content", rvslots: "main", titles: title });
+  const data = await json(fetcher, url) as { query?: { pages?: { revisions?: { slots?: { main?: { content?: string } } }[] }[] } };
+  return data.query?.pages?.[0]?.revisions?.[0]?.slots?.main?.content ?? "";
 }
 
 export async function commonsInfo(file: string, fetcher: Fetcher): Promise<CommonsInfo | null> {

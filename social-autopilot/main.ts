@@ -4,6 +4,7 @@ import { instagramPublisher, type InstagramPublisher, mockInstagramPublisher } f
 import { clubBatch, fetchFeeds, fetchInstagramJournalists, JOURNALIST_NAMES, looksLikeTransfer } from "./rss.ts";
 import { fetchArticle } from "./article.ts";
 import { reelCover, renderReel } from "./reel.ts";
+import { question, seasonReasons } from "./stats.ts";
 import { claudeExtractor, type Extractor, mockExtractor, skipReason, trustHereWeGo, usable } from "./extract.ts";
 import { openDue, calledDays, calledOpen, deadlineDue, spendersDue, countdownDue, lineOf, xiDue, type BestXi, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
 import { openCaption, openData, calledCaption, calledData, deadlineCaption, deadlineData, spendersCaption, spendersData, countdownCaption, countdownReelData, xiCaption, xiData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
@@ -258,7 +259,18 @@ async function run() {
         console.error("weekly failed", String(error));
       }
     }
-    const postReel = async (stories: Story[], data: Record<string, unknown>, caption: string, name: string, template?: string): Promise<string> => {
+    const postPublished = async (url: string, caption: string, audio: string | undefined, coverUrl: string | undefined, name: string, video: Uint8Array): Promise<string> => {
+      let mediaId: string;
+      try {
+        mediaId = await d.ig.publish("reel", [url], caption, audio, coverUrl);
+      } catch (error) {
+        console.error(`${name} with music failed, posting without music`, String(error).slice(0, 300));
+        mediaId = await d.ig.publish("reel", [url], caption, undefined, coverUrl);
+      }
+      if (d.live) await crossPost({ name, url, video, caption });
+      return mediaId;
+    };
+    const postReel = async (stories: Story[], data: Record<string, unknown>, caption: string, name: string, template?: string, trial = false): Promise<string> => {
       const out = `${here}out/${name}-${stamp}.mp4`;
       await Deno.mkdir(`${here}out`, { recursive: true });
       const r = await renderReel(browser, templatesDir, data, out, null, undefined, template);
@@ -276,8 +288,12 @@ async function run() {
       console.log(`${name} audio`, audio);
       let mediaId: string;
       try {
-        mediaId = await d.ig.publish("reel", [url], caption, audio, coverUrl);
+        mediaId = await d.ig.publish("reel", [url], caption, audio, coverUrl, trial);
       } catch (error) {
+        if (trial) {
+          console.error(`${name} as trial reel failed, posting as normal reel`, String(error).slice(0, 300));
+          return await postPublished(url, caption, audio, coverUrl, name, r.video);
+        }
         console.error(`${name} with music failed, posting without music`, String(error).slice(0, 300));
         mediaId = await d.ig.publish("reel", [url], caption, undefined, coverUrl);
       }
@@ -418,10 +434,16 @@ async function run() {
           } else {
             const data = reelData(one, now) as { moves: Record<string, unknown>[] };
             data.moves[0].foto = { url: pick.photo.url, credit: pick.photo.credit };
-            const mediaId = await postReel(one, data, withCredits(reelCaption(one), [pick.photo]), "reel");
+            const gruende = await seasonReasons(pick.story.fact, now);
+            if (gruende.length) {
+              data.moves[0].gruende = gruende;
+              data.moves[0].frage = question(pick.story.fact);
+            }
+            const caption = withCredits(reelCaption(one), gruende.length ? [pick.photo, { caption: "Stats: Wikipedia" } as Photo] : [pick.photo]);
+            const mediaId = await postReel(one, data, caption, gruende.length ? "why" : "reel", undefined, gruende.length > 0);
             pick.story.inReel = true;
-            state.posts.push({ at: new Date().toISOString(), format: "reel", keys: [pick.story.key], mediaId });
-            console.log("reel posted", mediaId, 1);
+            state.posts.push({ at: new Date().toISOString(), format: "reel", keys: [pick.story.key], mediaId, ...(gruende.length ? { trial: true } : {}) });
+            console.log(gruende.length ? "why reel posted as trial" : "reel posted", mediaId, 1);
           }
         }
       } catch (error) {

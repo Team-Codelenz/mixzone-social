@@ -1,7 +1,7 @@
 export type IgFormat = "feed" | "carousel" | "story" | "reel";
 
 export interface InstagramPublisher {
-  publish(format: IgFormat, imageUrls: string[], caption: string, audioId?: string, coverUrl?: string): Promise<string>;
+  publish(format: IgFormat, imageUrls: string[], caption: string, audioId?: string, coverUrl?: string, trial?: boolean): Promise<string>;
 }
 
 export interface MetaConfig {
@@ -40,7 +40,7 @@ export function instagramPublisher(
   }
 
   return {
-    async publish(format, imageUrls, caption, audioId, coverUrl) {
+    async publish(format, imageUrls, caption, audioId, coverUrl, trial) {
       if (imageUrls.length === 0) throw new Error("no image");
       let containerId: string;
       if (format === "carousel") {
@@ -52,7 +52,7 @@ export function instagramPublisher(
         containerId = (await post(`${cfg.igUserId}/media`, { media_type: "CAROUSEL", children: children.join(","), caption })).id;
       } else if (format === "reel") {
         const audio: Record<string, string> = audioId ? { audio_configuration: JSON.stringify({ audio_id: audioId, audio_volume: 100, video_volume: 1 }) } : {};
-        containerId = (await post(`${cfg.igUserId}/media`, { media_type: "REELS", video_url: imageUrls[0], caption, share_to_feed: "true", ...audio, ...(coverUrl ? { cover_url: coverUrl } : {}) })).id;
+        containerId = (await post(`${cfg.igUserId}/media`, { media_type: "REELS", video_url: imageUrls[0], caption, share_to_feed: "true", ...audio, ...(coverUrl ? { cover_url: coverUrl } : {}), ...(trial ? { trial_params: JSON.stringify({ graduation_strategy: "SS_PERFORMANCE" }) } : {}) })).id;
         await ready(containerId, 60, 5000);
       } else if (format === "story") {
         containerId = (await post(`${cfg.igUserId}/media`, { image_url: imageUrls[0], media_type: "STORIES" })).id;
