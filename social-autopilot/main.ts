@@ -450,9 +450,9 @@ export async function publishingQuota(token: string, igUser: string, version: st
 }
 
 export function repostStory(state: State, name: string, now: Date): Story | null {
-  const want = name.trim().toLowerCase();
+  const want = name.split("#")[0].trim().toLowerCase();
   if (!want) return null;
-  const cutoff = now.getTime() - 24 * 3600_000;
+  const cutoff = now.getTime() - 48 * 3600_000;
   return Object.values(state.stories)
     .filter((s) => (s.fact.player_last_name ?? "").toLowerCase() === want && new Date(s.seenAt).getTime() >= cutoff)
     .sort((a, b) => b.seenAt.localeCompare(a.seenAt))[0] ?? null;
