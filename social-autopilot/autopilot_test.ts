@@ -852,34 +852,3 @@ Deno.test("Vereinskonten werden reihum geprüft, alle 20 innerhalb von 20 Minute
   assertEquals(seen.size, Object.keys(INSTAGRAM_CLUBS).length);
   assertEquals(Object.values(clubBatch(new Date(Date.UTC(2027, 0, 2, 10, 0))))[0].endsWith("(official)"), true);
 });
-
-Deno.test("Saisonzahlen kommen nur aus der laufenden Saison und höchstens 14 Tage alt", async () => {
-  const { parseSeason, reasons } = await import("./stats.ts");
-  const text = `== Career statistics ==
-=== Club ===
-{{updated|match played 29 December 2026}}
-{| class="wikitable"
-|-
-|rowspan="2"|[[Manchester City F.C.|Manchester City]]
-|[[2025–26 Manchester City F.C. season|2025–26]]
-|[[Premier League]]
-|35||27||4||3||3||0||10{{efn|name=UCL}}||8||colspan="2"|—||52||38
-|-
-|[[2026–27 Manchester City F.C. season|2026–27]]<ref>x</ref>
-|Premier League
-|18||16||0||0||0||0||5{{efn|name=UCL}}||6||1||0||24||22
-|-
-!colspan="2"|Total
-!53||43||4||3||3||0||15||14||1||0||76||60
-|}
-===International===
-`;
-  const now = new Date("2027-01-01T12:00:00Z");
-  const line = parseSeason(text, now)!;
-  assertEquals([line.division, line.leagueGoals, line.apps, line.goals], ["Premier League", 16, 24, 22]);
-  assertEquals(reasons(line, now, "Striker").map((g) => g.wert), ["22", "16", "0.9"]);
-  assertEquals(reasons(line, now)[0].saison, "2026/27 · as of 29 Dec");
-  assertEquals(reasons(line, new Date("2027-01-20T12:00:00Z")).length, 0);
-  assertEquals(parseSeason(text, new Date("2027-09-01T12:00:00Z")), null);
-  assertEquals(reasons({ ...line, goals: 0, leagueGoals: 0 }, now, "Goalkeeper").map((g) => g.text), ["appearances, all competitions", "Premier League appearances"]);
-});

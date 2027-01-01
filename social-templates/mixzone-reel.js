@@ -1,7 +1,6 @@
 (function () {
   const D = window.MIXZONE_DATA || DATA;
-  const WHY = !!(D.moves && D.moves[0] && Array.isArray(D.moves[0].gruende) && D.moves[0].gruende.length >= 2);
-  const BREAK = D.hookless ? (D.cd ? 8 : WHY ? 10.5 : 7) : 3.2;
+  const BREAK = D.hookless ? (D.cd ? 8 : 7) : 3.2;
   const HOOK = D.hookless ? (D.moves && D.moves.length ? BREAK : 0) : D.hookSeconds || (D.mode === "countdown" ? 3.0 : 2.4);
   const MOVE = 4.5;
   const LEAD = 1.4;
@@ -108,13 +107,11 @@
   } else if (D.hookless && HOOK > 0) {
     const m0 = moves[0];
     const ph = m0.foto && m0.foto.url;
-    const why = Array.isArray(m0.gruende) && m0.gruende.length >= 2;
-    html += '<section class="scene ink' + (ph ? " br-ph" : "") + (why ? " br-wy" : "") + '" data-s="hook">' +
+    html += '<section class="scene ink' + (ph ? " br-ph" : "") + '" data-s="hook">' +
       (ph ? '<div class="abs br-photo"><img src="' + esc(m0.foto.url) + '" alt=""></div><div class="abs br-shade"></div>' + (m0.foto.credit ? '<p class="abs br-credit">' + esc(m0.foto.credit) + "</p>" : "") : "") +
       '<div class="abs br-bar' + (m0.stufe === "geplatzt" ? " off" : "") + '"><i></i><span>' + esc(KICK[m0.stufe] || KICK.geruecht) + "</span></div>" +
       '<div class="abs br-mid"><p class="br-head">' + breaking(m0) + "</p></div>" +
-      (why ? '<div class="abs br-why"><p class="bw-h">Why he fits</p>' + m0.gruende.slice(0, 3).map(function (g) { return '<div class="bw-row"><b>' + esc(g.wert) + '</b><div><span>' + esc(g.text) + '</span><small>' + esc(g.saison) + '</small></div></div>'; }).join("") + (m0.frage ? '<p class="bw-q">' + esc(m0.frage) + '</p>' : "") + "</div>" : "") +
-      (!why && m0.kontext ? '<p class="abs br-ctx">' + String(m0.kontext).split(/\s+/).map(function (w) { return "<span>" + esc(w) + "</span>"; }).join(" ") + "</p>" : "") +
+      (m0.kontext ? '<p class="abs br-ctx">' + String(m0.kontext).split(/\s+/).map(function (w) { return "<span>" + esc(w) + "</span>"; }).join(" ") + "</p>" : "") +
       '<div class="abs br-clubs">' + side(m0.von) + '<div class="br-fee"><b>' + esc(feeText(m0)) + "</b><small>" + esc(feeCap(m0)) + "</small></div>" + side(m0.nach) + "</div>" +
       '<p class="abs br-src">Reported by <b>' + esc(m0.quelle) + "</b></p>" +
       '<div class="abs br-mark"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div>' +
@@ -294,33 +291,8 @@
         b.textContent = "€" + (target % 1 === 0 ? Math.round(val) : Math.round(val * 10) / 10) + "m";
       }
     }
-    const wy = q(sc, ".br-why");
-    if (wy) {
-      const cl = q(sc, ".br-clubs");
-      p = inOut(prog(t, 4.2, 0.5));
-      cl.style.opacity = 1 - p;
-      cl.style.transform = "translateY(" + (60 * p) + "px)";
-      p = outCubic(prog(t, 4.6, 0.4));
-      set(q(wy, ".bw-h"), 0, 20 * (1 - p), 1, p);
-      wy.querySelectorAll(".bw-row").forEach(function (r, i) {
-        const pr = outBack(prog(t, 5.0 + 1.1 * i, 0.5));
-        set(r, -160 * (1 - Math.max(0, pr)), 0, 1, clamp(prog(t, 5.0 + 1.1 * i, 0.2)));
-        const b = q(r, "b");
-        const n = Number(b.dataset.v || (/^[0-9]+(\.[0-9])?$/.test(b.textContent) ? b.textContent : NaN));
-        if (!isNaN(n)) {
-          b.dataset.v = n;
-          const v = n * outCubic(prog(t, 5.0 + 1.1 * i, 0.9));
-          b.textContent = n % 1 === 0 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toFixed(1);
-        }
-      });
-      const qq = q(wy, ".bw-q");
-      if (qq) {
-        p = outBack(prog(t, 8.6, 0.5));
-        set(qq, 0, 0, 0.8 + 0.2 * Math.max(0, p), clamp(prog(t, 8.6, 0.2)));
-      }
-    }
     const words = sc.querySelectorAll(".br-ctx span");
-    const ctxEnd = wy ? 9.1 : words.length ? 5.3 : 3.9;
+    const ctxEnd = words.length ? 5.3 : 3.9;
     words.forEach(function (w, i) {
       const a = 3.7 + (1.4 * i) / Math.max(1, words.length);
       const pw = outCubic(prog(t, a, 0.25));

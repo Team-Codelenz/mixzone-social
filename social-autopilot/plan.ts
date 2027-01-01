@@ -23,7 +23,6 @@ export interface PostLog {
   format: "story" | "carousel" | "reel" | "feed" | "recap" | "window" | "weekly" | "daily" | "countdown" | "xi" | "called" | "deadline" | "spenders" | "open";
   keys: string[];
   mediaId: string;
-  trial?: boolean;
 }
 
 export interface State {
