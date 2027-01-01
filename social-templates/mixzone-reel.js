@@ -278,9 +278,9 @@
 
   function brkV2(sc, t) {
     const qb = q(sc, ".br-q");
-    let p = outBack(prog(t, 0, 0.3));
+    let p;
     const out = clamp(prog(t, 0.95, 0.2));
-    if (qb) set(qb, 0, -60 * out, 0.86 + 0.14 * Math.max(0, p), clamp(prog(t, 0, 0.12)) * (1 - out));
+    if (qb) set(qb, 0, -60 * out, 1 + 0.06 * outCubic(prog(t, 0, 0.95)), 1 - out);
     const im = q(sc, ".br-photo img");
     if (im) im.style.transform = "scale(" + (1.18 - 0.08 * outCubic(prog(t, 0, 0.5)) + 0.08 * clamp(t / BREAK)) + ")";
     const bar = q(sc, ".br-bar");
