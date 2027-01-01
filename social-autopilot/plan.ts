@@ -37,6 +37,8 @@ export interface State {
   noPhoto?: Record<string, string>;
   reposted?: Record<string, string>;
   xiPreview?: Record<string, string>;
+  youtube?: { day: string; count: number };
+  tiktokIssue?: Record<string, number>;
 }
 
 export interface Limits {

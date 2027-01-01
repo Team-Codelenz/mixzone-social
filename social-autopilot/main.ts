@@ -11,6 +11,7 @@ import { photoFinder, playerExists, type Photo } from "./photo.ts";
 import { artistRegion, audioSearch, trending } from "./audio.ts";
 import { attachCrests, crestFinder } from "./crest.ts";
 import { type ImageHost, localHost, supabaseHost } from "./storage.ts";
+import { countYoutube, type CrossPost, tiktokNote, youtubeAllowed, youtubeUploader } from "./crosspost.ts";
 
 const env = (name: string) => {
   const v = Deno.env.get(name);
@@ -271,11 +272,27 @@ async function run() {
       }
       const audio = env("MIXZONE_REEL_AUDIO") ?? REEL_AUDIOS[state.posts.filter((p) => ["reel", "countdown", "called", "deadline", "spenders", "xi", "open"].includes(p.format)).length % REEL_AUDIOS.length];
       console.log(`${name} audio`, audio);
+      let mediaId: string;
       try {
-        return await d.ig.publish("reel", [url], caption, audio, coverUrl);
+        mediaId = await d.ig.publish("reel", [url], caption, audio, coverUrl);
       } catch (error) {
         console.error(`${name} with music failed, posting without music`, String(error).slice(0, 300));
-        return await d.ig.publish("reel", [url], caption, undefined, coverUrl);
+        mediaId = await d.ig.publish("reel", [url], caption, undefined, coverUrl);
+      }
+      if (d.live) await crossPost({ name, url, video: r.video, caption });
+      return mediaId;
+    };
+    const crossPost = async (post: CrossPost) => {
+      const ghToken = env("GITHUB_TOKEN");
+      const repo = env("GITHUB_REPOSITORY");
+      if (ghToken && repo) {
+        await tiktokNote(state, now, post, ghToken, repo).then((u) => console.log("tiktok note", u)).catch((e) => console.error("tiktok note failed", String(e).slice(0, 300)));
+      }
+      const yt = [env("YOUTUBE_CLIENT_ID"), env("YOUTUBE_CLIENT_SECRET"), env("YOUTUBE_REFRESH_TOKEN")];
+      if (yt.every(Boolean) && youtubeAllowed(state, now, Number(env("YOUTUBE_PER_DAY") ?? 6))) {
+        await youtubeUploader(yt[0]!, yt[1]!, yt[2]!)(post)
+          .then((v) => { countYoutube(state, now); console.log("youtube short", v.id, v.privacy); })
+          .catch((e) => console.error("youtube short failed", String(e).slice(0, 300)));
       }
     };
     if (xi?.phase === "preview") {

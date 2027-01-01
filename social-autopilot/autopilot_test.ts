@@ -816,3 +816,19 @@ Deno.test("Romano here we go on Instagram is trusted, others stay uncertain", ()
   assert(!usable(trustHereWeGo(ig, [{ ...f, stage: "rumour" }])[0]));
   assert(!usable(trustHereWeGo(ig, [{ ...f, from_club: null }])[0]));
 });
+
+Deno.test("cross post texts stay within platform limits", async () => {
+  const { shortTitle, tiktokCaption, youtubeAllowed, countYoutube } = await import("./crosspost.ts");
+  const cap = "🚨 BREAKING: NUSA TO ARSENAL? " + "X".repeat(120) + "\n\nArsenal are monitoring Nusa.\nPhoto: Someone / CC BY\n#transfers #arsenal";
+  const t = shortTitle(cap);
+  assert(t.length <= 100 && t.endsWith("#Shorts"));
+  const tt = tiktokCaption(cap);
+  assert(!tt.includes("Photo:") && tt.includes("#fyp"));
+  const state = emptyState();
+  const now = new Date("2027-01-02T12:00:00Z");
+  assert(youtubeAllowed(state, now, 2));
+  countYoutube(state, now);
+  countYoutube(state, now);
+  assert(!youtubeAllowed(state, now, 2));
+  assert(youtubeAllowed(state, new Date("2027-01-03T12:00:00Z"), 2));
+});
