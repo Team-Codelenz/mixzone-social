@@ -4,7 +4,7 @@ import { instagramPublisher, type InstagramPublisher, mockInstagramPublisher } f
 import { clubBatch, fetchFeeds, fetchInstagramJournalists, JOURNALIST_NAMES, looksLikeTransfer } from "./rss.ts";
 import { fetchArticle } from "./article.ts";
 import { reelCover, renderReel } from "./reel.ts";
-import { claudeExtractor, type Extractor, freeAgentMoves, mockExtractor, skipReason, trustHereWeGo, usable } from "./extract.ts";
+import { claudeExtractor, type Extractor, freeAgentMoves, groundAngle, mockExtractor, skipReason, trustHereWeGo, usable } from "./extract.ts";
 import { openDue, calledDays, calledOpen, deadlineDue, spendersDue, countdownDue, lineOf, xiDue, type BestXi, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
 import { openCaption, openData, calledCaption, calledData, deadlineCaption, deadlineData, spendersCaption, spendersData, countdownCaption, countdownReelData, xiCaption, xiData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import { photoFinder, playerExists, type Photo } from "./photo.ts";
@@ -153,7 +153,7 @@ async function run() {
     let facts;
     const article = /news\.google\.com|instagram\.com/.test(it.link) ? "" : await fetchArticle(it.link);
     try {
-      facts = freeAgentMoves(it, trustHereWeGo(it, await d.extract(it, article)));
+      facts = freeAgentMoves(it, trustHereWeGo(it, await d.extract(it, article))).map((f) => groundAngle(f, `${it.title}\n${it.summary}\n${article}`));
     } catch (error) {
       console.error("extract stopped, items stay unseen:", String(error).slice(0, 200));
       break;

@@ -876,3 +876,18 @@ Deno.test("Reel wartet nicht auf ein neues Foto, älteres freies Foto reicht", a
   const pick = await pickWithPhoto(state, [s], anyPhoto(async () => null, async () => old));
   assertEquals(pick?.photo, old);
 });
+
+Deno.test("Why it matters nur mit wörtlichem Beleg aus dem Text", async () => {
+  const { groundAngle } = await import("./extract.ts");
+  const { reelData } = await import("./content.ts");
+  const text = "Alexis Sanchez is set to return to Universidad de Chile, the club where he started his career, after 20 years in Europe.";
+  const ok = groundAngle(fact({ angle: "Back at his first club after 20 years in Europe.", angle_quote: "the club where he started his career" }), text);
+  assertEquals(ok.angle, "Back at his first club after 20 years in Europe");
+  const made = groundAngle(fact({ angle: "Would be a club-record fee", angle_quote: "a new club record fee" }), text);
+  assertEquals(made.angle, null);
+  const short = groundAngle(fact({ angle: "Back home", angle_quote: "Universidad de Chile" }), text);
+  assertEquals(short.angle, null);
+  const data = reelData([upsertStory(emptyState(), ok, item, new Date("2027-01-01T15:00:00Z"))], new Date("2027-01-01T15:00:00Z")) as Record<string, any>;
+  assertEquals(data.v2, true);
+  assertEquals(data.moves[0].warum, "Back at his first club after 20 years in Europe");
+});

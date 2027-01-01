@@ -112,3 +112,8 @@ body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); 
 .fw-arrow { position: absolute; left: 60px; top: 1330px; width: 400px; height: 300px; overflow: visible; }
 .fw-arrow path { fill: none; stroke: #fff; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 520; }
 .fw-arrow path + path { stroke-dasharray: none; }
+
+.br-q { left: 72px; right: 72px; top: 760px; height: 560px; display: flex; align-items: center; justify-content: center; transform-origin: center center; }
+.br-q p { width: 936px; text-align: center; text-wrap: balance; font-weight: 900; line-height: .92; letter-spacing: -.035em; text-transform: uppercase; color: #fff; text-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.br-q em { font-style: normal; color: var(--o); }
+.br-why small { display: block; font-size: 28px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--o); margin-bottom: 12px; }

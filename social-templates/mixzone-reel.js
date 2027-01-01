@@ -1,6 +1,6 @@
 (function () {
   const D = window.MIXZONE_DATA || DATA;
-  const BREAK = D.hookless ? (D.cd ? 8 : 7) : 3.2;
+  const BREAK = D.hookless ? (D.cd ? 8 : D.v2 ? 4.8 : 7) : 3.2;
   const HOOK = D.hookless ? (D.moves && D.moves.length ? BREAK : 0) : D.hookSeconds || (D.mode === "countdown" ? 3.0 : 2.4);
   const MOVE = 4.5;
   const LEAD = 1.4;
@@ -19,7 +19,7 @@
   const ARROW = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
   const moves = (D.moves || []).slice(0, D.mode === "countdown" ? 5 : 4);
   const TAIL = D.hookless ? 0 : OUTRO;
-  const FOLLOW = D.hookless && !D.noFollow ? (D.cd ? 1.7 : 1.4) : 0;
+  const FOLLOW = D.hookless && !D.noFollow ? (D.cd ? 1.7 : D.v2 ? 1.2 : 1.4) : 0;
   const cards = D.hookless ? [] : moves;
   const total = HOOK + cards.length * MOVE + TAIL + FOLLOW;
   const root = document.getElementById("reel");
@@ -67,6 +67,13 @@
   }
 
   const KICK = { geruecht: "Transfer rumour", verhandlung: "Talks underway", fix: "Deal agreed", offiziell: "Official", geplatzt: "Deal off" };
+  function frage(m) {
+    const n = "<em>" + esc(m.spieler.nachname) + "</em>";
+    if (m.stufe === "geruecht") return "Is " + n + " on the move?";
+    if (m.stufe === "verhandlung") return "Who wants " + n + "?";
+    if (m.stufe === "geplatzt") return "Is " + n + "'s move off?";
+    return "Where is " + n + " going?";
+  }
   function breaking(m) {
     const n = esc(m.spieler.nachname), c = "<em>" + esc(m.nach.name) + "</em>";
     if (m.stufe === "verhandlung") return c + " in talks for " + n;
@@ -112,7 +119,9 @@
       (ph ? '<div class="abs br-photo"><img src="' + esc(m0.foto.url) + '" alt=""></div><div class="abs br-shade"></div>' + (m0.foto.credit ? '<p class="abs br-credit">' + esc(m0.foto.credit) + "</p>" : "") : "") +
       '<div class="abs br-bar' + (m0.stufe === "geplatzt" ? " off" : "") + '"><i></i><span>' + esc(KICK[m0.stufe] || KICK.geruecht) + "</span></div>" +
       '<div class="abs br-mid"><p class="br-head">' + breaking(m0) + "</p></div>" +
-      (m0.kontext ? '<p class="abs br-ctx">' + String(m0.kontext).split(/\s+/).map(function (w) { return "<span>" + esc(w) + "</span>"; }).join(" ") + "</p>" : "") +
+      (D.v2 ? '<div class="abs br-q"><p>' + frage(m0) + "</p></div>" : "") +
+      (D.v2 && (m0.warum || m0.kontext) ? '<p class="abs br-ctx br-why"><small>' + (m0.warum ? "Why it matters" : "The details") + "</small>" + esc(m0.warum || m0.kontext) + "</p>" : "") +
+      (!D.v2 && m0.kontext ? '<p class="abs br-ctx">' + String(m0.kontext).split(/\s+/).map(function (w) { return "<span>" + esc(w) + "</span>"; }).join(" ") + "</p>" : "") +
       '<div class="abs br-clubs">' + side(m0.von) + '<div class="br-fee"><b>' + esc(feeText(m0)) + "</b><small>" + esc(feeCap(m0)) + "</small></div>" + side(m0.nach) + "</div>" +
       '<p class="abs br-src">Reported by <b>' + esc(m0.quelle) + "</b></p>" +
       '<div class="abs br-mark"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div>' +
@@ -202,11 +211,22 @@
           bh.style.fontSize = z + "px";
         }
       }
+      const bq = sc.querySelector(".br-q p");
+      if (bq) {
+        let z = 150;
+        bq.style.fontSize = z + "px";
+        while (z > 80 && (bq.scrollWidth > 936 || bq.getBoundingClientRect().height > 520)) {
+          z -= 4;
+          bq.style.fontSize = z + "px";
+        }
+      }
       const cx = sc.querySelector(".br-ctx");
       if (cx) {
         let z = 48;
         cx.style.fontSize = z + "px";
-        while (z > 32 && cx.getBoundingClientRect().height > z * 1.3 * 3 + 4) {
+        const lab = cx.querySelector("small");
+        const extra = lab ? lab.getBoundingClientRect().height + 12 : 0;
+        while (z > 32 && cx.getBoundingClientRect().height - extra > z * 1.3 * 3 + 4) {
           z -= 2;
           cx.style.fontSize = z + "px";
         }
@@ -256,8 +276,54 @@
 
   function q(sc, sel) { return sc.querySelector(sel); }
 
+  function brkV2(sc, t) {
+    const qb = q(sc, ".br-q");
+    let p = outBack(prog(t, 0, 0.3));
+    const out = clamp(prog(t, 0.95, 0.2));
+    if (qb) set(qb, 0, -60 * out, 0.86 + 0.14 * Math.max(0, p), clamp(prog(t, 0, 0.12)) * (1 - out));
+    const im = q(sc, ".br-photo img");
+    if (im) im.style.transform = "scale(" + (1.18 - 0.08 * outCubic(prog(t, 0, 0.5)) + 0.08 * clamp(t / BREAK)) + ")";
+    const bar = q(sc, ".br-bar");
+    p = outQuint(prog(t, 1.0, 0.35));
+    bar.style.transform = "translateY(" + (-160 * (1 - p)) + "px)";
+    bar.style.opacity = clamp(p * 1.4);
+    q(sc, ".br-bar i").style.opacity = 0.35 + 0.65 * Math.abs(Math.cos(t * 5));
+    const head = q(sc, ".br-head");
+    p = outBack(prog(t, 1.1, 0.3));
+    head.style.opacity = clamp(prog(t, 1.1, 0.1));
+    head.style.transform = "scale(" + (0.8 + 0.2 * Math.max(0, p)) + ")";
+    const cr = q(sc, ".br-credit");
+    if (cr) cr.style.opacity = clamp(prog(t, 1.1, 0.3));
+    const sides = sc.querySelectorAll(".br-side");
+    if (sides.length === 2) {
+      p = outQuint(prog(t, 1.55, 0.4));
+      set(sides[0], -520 * (1 - p), 0, 1, clamp(p * 1.5));
+      p = outQuint(prog(t, 1.7, 0.4));
+      set(sides[1], 520 * (1 - p), 0, 1, clamp(p * 1.5));
+    }
+    const fee = q(sc, ".br-fee");
+    if (fee) {
+      p = outBack(prog(t, 2.15, 0.35));
+      set(fee, 0, 0, 0.4 + 0.6 * Math.max(0, p), clamp(prog(t, 2.15, 0.12)));
+      const b = q(fee, "b");
+      const target = Number(b.dataset.v || (/^€[0-9.]+m$/.test(b.textContent) ? b.textContent.replace(/[^0-9.]/g, "") : NaN));
+      if (!isNaN(target)) {
+        b.dataset.v = target;
+        const val = target * outCubic(prog(t, 2.15, 0.7));
+        b.textContent = "€" + (target % 1 === 0 ? Math.round(val) : Math.round(val * 10) / 10) + "m";
+      }
+    }
+    p = outCubic(prog(t, 3.0, 0.35));
+    const why = q(sc, ".br-ctx");
+    if (why) set(why, 0, 30 * (1 - p), 1, p);
+    set(q(sc, ".br-src"), 0, 24 * (1 - p), 1, p);
+    const mk = q(sc, ".br-mark");
+    if (mk) mk.style.opacity = outCubic(prog(t, 1.1, 0.4));
+  }
+
   function brk(sc, t) {
     if (sc.classList.contains("cd")) return brkStill(sc, t);
+    if (D.v2) return brkV2(sc, t);
     const bar = q(sc, ".br-bar");
     const ph = !!q(sc, ".br-photo");
     const barTop = parseFloat(getComputedStyle(bar).top) + bar.offsetHeight / 2;
