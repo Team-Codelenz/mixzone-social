@@ -144,8 +144,14 @@ function clubTag(name: string | null): string | null {
 export function hashtags(stories: Story[]): string {
   const league = stories.map((s) => LEAGUE_TAG[(s.fact.league ?? "").toLowerCase()]).find(Boolean);
   const clubs = stories.flatMap((s) => [clubTag(s.fact.to_club), clubTag(s.fact.from_club)]).filter((t): t is string => !!t);
-  const tags = [...[...new Set(clubs)].slice(0, 2), league, "#TransferNews", "#TransferWindow"].filter((t): t is string => !!t);
+  const player = stories.length === 1 ? playerTag(stories[0].fact.player_first_name, stories[0].fact.player_last_name) : null;
+  const tags = [...[...new Set(clubs)].slice(0, 2), player, league, "#TransferNews", "#TransferWindow"].filter((t): t is string => !!t);
   return [...[...new Set(tags)].slice(0, 4), "#foryou"].join(" ");
+}
+
+export function playerTag(first: string | null, last: string | null): string | null {
+  const name = `${first ?? ""}${last ?? ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/ø/g, "o").replace(/ł/g, "l").replace(/ß/g, "ss").replace(/[^A-Za-z0-9]/g, "");
+  return name.length >= 3 ? `#${name}` : null;
 }
 
 function searchLine(stories: Story[]): string {
