@@ -891,3 +891,16 @@ Deno.test("Why it matters nur mit wörtlichem Beleg aus dem Text", async () => {
   assertEquals(data.v2, true);
   assertEquals(data.moves[0].warum, "Back at his first club after 20 years in Europe");
 });
+
+Deno.test("Englische Journalisten und BBC-Ligafeeds bis League Two", async () => {
+  const { namedItems, UK_JOURNALISTS, FEEDS, JOURNALIST_NAMES } = await import("./rss.ts");
+  const out = namedItems([
+    { id: "a", source: "UK journalists", title: "Sami Mokbel: Everton close in on striker - Daily Mail", summary: "x", link: "l", published: "" },
+    { id: "b", source: "UK journalists", title: "Stone wall defence holds firm - Some Paper", summary: "x", link: "l", published: "" },
+    { id: "c", source: "UK journalists", title: "Pete O'Rourke reveals Leeds bid - Football Insider", summary: "x", link: "l", published: "" },
+  ], UK_JOURNALISTS);
+  assertEquals(out.map((i) => i.source), ["Sami Mokbel", "Some Paper", "Pete O'Rourke"]);
+  assertEquals(out[0].title, "Sami Mokbel: Everton close in on striker");
+  assert(JOURNALIST_NAMES.has("Darren Witcoop"));
+  for (const l of ["premier-league", "championship", "league-one", "league-two"]) assert(FEEDS.some((f) => f.url.includes(`/football/${l}/`)));
+});
