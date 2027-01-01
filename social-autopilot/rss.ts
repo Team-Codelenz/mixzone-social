@@ -156,6 +156,36 @@ export const INSTAGRAM_JOURNALISTS: Record<string, string> = {
   davidornstein: "David Ornstein",
 };
 
+export const INSTAGRAM_CLUBS: Record<string, string> = {
+  realmadrid: "Real Madrid",
+  fcbarcelona: "FC Barcelona",
+  manchesterunited: "Manchester United",
+  mancity: "Manchester City",
+  liverpoolfc: "Liverpool FC",
+  arsenal: "Arsenal",
+  chelseafc: "Chelsea FC",
+  spursofficial: "Tottenham Hotspur",
+  newcastleunited: "Newcastle United",
+  avfcofficial: "Aston Villa",
+  fcbayern: "FC Bayern",
+  bvb09: "Borussia Dortmund",
+  psg: "Paris Saint-Germain",
+  juventus: "Juventus",
+  inter: "Inter",
+  acmilan: "AC Milan",
+  officialsscnapoli: "Napoli",
+  asroma: "AS Roma",
+  atleticodemadrid: "Atlético de Madrid",
+  alnassrfc: "Al Nassr",
+};
+
+export function clubBatch(now: Date, clubs: Record<string, string> = INSTAGRAM_CLUBS, size = 5): Record<string, string> {
+  const entries = Object.entries(clubs);
+  const rounds = Math.ceil(entries.length / size);
+  const slot = Math.floor(now.getTime() / (5 * 60_000)) % rounds;
+  return Object.fromEntries(entries.slice(slot * size, slot * size + size).map(([u, n]) => [u, `${n} (official)`]));
+}
+
 export async function fetchInstagramJournalists(
   token: string,
   igUser: string,
@@ -202,4 +232,4 @@ export function instagramItems(media: { id: string; caption?: string; timestamp?
     });
 }
 
-export const JOURNALIST_NAMES = new Set([...Object.values(INSTAGRAM_JOURNALISTS), ...FEEDS.filter((f) => f.journalist).map((f) => f.source)]);
+export const JOURNALIST_NAMES = new Set([...Object.values(INSTAGRAM_JOURNALISTS), ...Object.values(INSTAGRAM_CLUBS).map((n) => `${n} (official)`), ...FEEDS.filter((f) => f.journalist).map((f) => f.source)]);

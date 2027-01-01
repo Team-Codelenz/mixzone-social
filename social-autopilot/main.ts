@@ -1,7 +1,7 @@
 import { Browser } from "../services/render-post/cdp.ts";
 import { renderJob } from "../services/render-post/render.ts";
 import { instagramPublisher, type InstagramPublisher, mockInstagramPublisher } from "../supabase/functions/_shared/instagram_client.ts";
-import { fetchFeeds, fetchInstagramJournalists, JOURNALIST_NAMES, looksLikeTransfer } from "./rss.ts";
+import { clubBatch, fetchFeeds, fetchInstagramJournalists, JOURNALIST_NAMES, looksLikeTransfer } from "./rss.ts";
 import { fetchArticle } from "./article.ts";
 import { reelCover, renderReel } from "./reel.ts";
 import { claudeExtractor, type Extractor, mockExtractor, skipReason, trustHereWeGo, usable } from "./extract.ts";
@@ -138,7 +138,9 @@ async function run() {
 
   const igToken = env("META_ACCESS_TOKEN");
   const igUser = env("META_IG_USER_ID");
-  const journalists = igToken && igUser ? await fetchInstagramJournalists(igToken, igUser, env("META_GRAPH_VERSION") ?? "v24.0") : [];
+  const journalists = igToken && igUser
+    ? [...await fetchInstagramJournalists(igToken, igUser, env("META_GRAPH_VERSION") ?? "v24.0"), ...await fetchInstagramJournalists(igToken, igUser, env("META_GRAPH_VERSION") ?? "v24.0", clubBatch(now))]
+    : [];
   console.log(`instagram journalists: ${journalists.length} posts`);
   const items = newItems(state, [...journalists, ...await fetchFeeds()]);
   const transferish = items.filter((it) => isFresh(it, now) && looksLikeTransfer(it) && !ARCHIVE.test(it.title));

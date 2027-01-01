@@ -844,3 +844,11 @@ Deno.test("Official kommt nur als Reel, wenn das Agreed-Reel mindestens 24 Stund
   assert(!reelRepeat(state, b, new Date("2027-01-03T10:30:00Z")));
   assert(!reelRepeat(state, a, new Date("2027-01-02T20:00:00Z")));
 });
+
+Deno.test("Vereinskonten werden reihum geprüft, alle 20 innerhalb von 20 Minuten", async () => {
+  const { clubBatch, INSTAGRAM_CLUBS } = await import("./rss.ts");
+  const seen = new Set<string>();
+  for (let i = 0; i < 4; i++) for (const u of Object.keys(clubBatch(new Date(Date.UTC(2027, 0, 2, 10, i * 5))))) seen.add(u);
+  assertEquals(seen.size, Object.keys(INSTAGRAM_CLUBS).length);
+  assertEquals(Object.values(clubBatch(new Date(Date.UTC(2027, 0, 2, 10, 0))))[0].endsWith("(official)"), true);
+});
