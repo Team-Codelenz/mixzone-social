@@ -301,7 +301,7 @@ export function reelData(stories: Story[], now: Date): Record<string, unknown> {
     noFollow: now.getTime() < Date.UTC(2026, 11, 31, 23),
     moves: stories.map((s) => {
       const d = templateData(s, now);
-      return { stufe: d.stufe, spieler: d.spieler, von: d.von, nach: d.nach, abloese: d.abloese, quelle: s.source, kontext: context(s), warum: s.fact.reason ?? null };
+      return { stufe: d.stufe, spieler: d.spieler, von: d.von, nach: d.nach, abloese: d.abloese, quelle: s.source, kontext: context(s) };
     }),
   };
 }

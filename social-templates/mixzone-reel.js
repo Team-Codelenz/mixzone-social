@@ -1,7 +1,7 @@
 (function () {
   const D = window.MIXZONE_DATA || DATA;
   const WHY = !!(D.moves && D.moves[0] && Array.isArray(D.moves[0].gruende) && D.moves[0].gruende.length >= 2);
-  const BREAK = D.hookless ? (D.cd ? 8 : WHY ? 12 : 7) : 3.2;
+  const BREAK = D.hookless ? (D.cd ? 8 : WHY ? 10.5 : 7) : 3.2;
   const HOOK = D.hookless ? (D.moves && D.moves.length ? BREAK : 0) : D.hookSeconds || (D.mode === "countdown" ? 3.0 : 2.4);
   const MOVE = 4.5;
   const LEAD = 1.4;
@@ -113,10 +113,10 @@
       (ph ? '<div class="abs br-photo"><img src="' + esc(m0.foto.url) + '" alt=""></div><div class="abs br-shade"></div>' + (m0.foto.credit ? '<p class="abs br-credit">' + esc(m0.foto.credit) + "</p>" : "") : "") +
       '<div class="abs br-bar' + (m0.stufe === "geplatzt" ? " off" : "") + '"><i></i><span>' + esc(KICK[m0.stufe] || KICK.geruecht) + "</span></div>" +
       '<div class="abs br-mid"><p class="br-head">' + breaking(m0) + "</p></div>" +
-      (why ? '<div class="abs br-why"><p class="bw-h">' + (m0.nach && m0.nach.name ? "Why " + esc(m0.nach.name) + " want him" : "Why he fits") + '</p>' + (m0.warum ? '<p class="bw-r">' + esc(m0.warum) + "</p>" : "") + m0.gruende.slice(0, 3).map(function (g) { return '<div class="bw-row"><b>' + esc(g.wert) + '</b><div><span>' + esc(g.text) + '</span><small>' + esc(g.saison) + '</small></div></div>'; }).join("") + (m0.frage ? '<p class="bw-q">' + esc(m0.frage) + '</p>' : "") + "</div>" : "") +
-      (m0.kontext ? '<p class="abs br-ctx">' + String(why && !/according to/i.test(m0.kontext) ? String(m0.kontext).replace(/[.…]+$/, "") + ", according to " + m0.quelle + "." : m0.kontext).split(/\s+/).map(function (w) { return "<span>" + esc(w) + "</span>"; }).join(" ") + "</p>" : "") +
+      (why ? '<div class="abs br-why"><p class="bw-h">Why he fits</p>' + m0.gruende.slice(0, 3).map(function (g) { return '<div class="bw-row"><b>' + esc(g.wert) + '</b><div><span>' + esc(g.text) + '</span><small>' + esc(g.saison) + '</small></div></div>'; }).join("") + (m0.frage ? '<p class="bw-q">' + esc(m0.frage) + '</p>' : "") + "</div>" : "") +
+      (!why && m0.kontext ? '<p class="abs br-ctx">' + String(m0.kontext).split(/\s+/).map(function (w) { return "<span>" + esc(w) + "</span>"; }).join(" ") + "</p>" : "") +
       '<div class="abs br-clubs">' + side(m0.von) + '<div class="br-fee"><b>' + esc(feeText(m0)) + "</b><small>" + esc(feeCap(m0)) + "</small></div>" + side(m0.nach) + "</div>" +
-      (why ? "" : '<p class="abs br-src">Reported by <b>' + esc(m0.quelle) + "</b></p>") +
+      '<p class="abs br-src">Reported by <b>' + esc(m0.quelle) + "</b></p>" +
       '<div class="abs br-mark"><img src="mixzone-icon.svg" alt=""><img src="mixzone-wortmarke-dunkel.svg" alt="Mixzone"></div>' +
       "</section>";
   } else if (HOOK > 0) html += '<section class="scene ink" data-s="hook">' +
@@ -213,24 +213,6 @@
           cx.style.fontSize = z + "px";
         }
       }
-      const wh = sc.querySelector(".bw-h");
-      if (wh) {
-        let z = 34;
-        wh.style.fontSize = z + "px";
-        while (z > 22 && wh.scrollWidth > wh.clientWidth) {
-          z -= 1;
-          wh.style.fontSize = z + "px";
-        }
-      }
-      const wr = sc.querySelector(".bw-r");
-      if (wr) {
-        let z = 46;
-        wr.style.fontSize = z + "px";
-        while (z > 32 && wr.getBoundingClientRect().height > z * 1.15 * 2 + 4) {
-          z -= 2;
-          wr.style.fontSize = z + "px";
-        }
-      }
       sc.querySelectorAll(".cd-row span").forEach(function (sp) {
         let z = 52;
         sp.style.fontSize = z + "px";
@@ -315,42 +297,38 @@
     const wy = q(sc, ".br-why");
     if (wy) {
       const cl = q(sc, ".br-clubs");
-      p = inOut(prog(t, 6.0, 0.5));
+      p = inOut(prog(t, 4.2, 0.5));
       cl.style.opacity = 1 - p;
       cl.style.transform = "translateY(" + (60 * p) + "px)";
-      const cx = q(sc, ".br-ctx");
-      if (cx) { cx.style.opacity = 1 - p; cx.style.transform = "translateY(" + (-30 * p) + "px)"; }
-      const br = q(wy, ".bw-r");
-      if (br) { p = outCubic(prog(t, 6.8, 0.45)); set(br, 0, 24 * (1 - p), 1, p); }
-      p = outCubic(prog(t, 6.4, 0.4));
+      p = outCubic(prog(t, 4.6, 0.4));
       set(q(wy, ".bw-h"), 0, 20 * (1 - p), 1, p);
       wy.querySelectorAll(".bw-row").forEach(function (r, i) {
-        const pr = outBack(prog(t, 7.6 + 0.9 * i, 0.5));
-        set(r, -160 * (1 - Math.max(0, pr)), 0, 1, clamp(prog(t, 7.6 + 0.9 * i, 0.2)));
+        const pr = outBack(prog(t, 5.0 + 1.1 * i, 0.5));
+        set(r, -160 * (1 - Math.max(0, pr)), 0, 1, clamp(prog(t, 5.0 + 1.1 * i, 0.2)));
         const b = q(r, "b");
         const n = Number(b.dataset.v || (/^[0-9]+(\.[0-9])?$/.test(b.textContent) ? b.textContent : NaN));
         if (!isNaN(n)) {
           b.dataset.v = n;
-          const v = n * outCubic(prog(t, 7.6 + 0.9 * i, 0.9));
+          const v = n * outCubic(prog(t, 5.0 + 1.1 * i, 0.9));
           b.textContent = n % 1 === 0 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toFixed(1);
         }
       });
       const qq = q(wy, ".bw-q");
       if (qq) {
-        p = outBack(prog(t, 10.4, 0.5));
-        set(qq, 0, 0, 0.8 + 0.2 * Math.max(0, p), clamp(prog(t, 10.4, 0.2)));
+        p = outBack(prog(t, 8.6, 0.5));
+        set(qq, 0, 0, 0.8 + 0.2 * Math.max(0, p), clamp(prog(t, 8.6, 0.2)));
       }
     }
     const words = sc.querySelectorAll(".br-ctx span");
     const ctxEnd = wy ? 9.1 : words.length ? 5.3 : 3.9;
     words.forEach(function (w, i) {
-      const a = wy ? 2.9 + (1.7 * i) / Math.max(1, words.length) : 3.7 + (1.4 * i) / Math.max(1, words.length);
+      const a = 3.7 + (1.4 * i) / Math.max(1, words.length);
       const pw = outCubic(prog(t, a, 0.25));
       set(w, 0, 18 * (1 - pw), 1, pw);
       w.style.display = "inline-block";
     });
     p = outCubic(prog(t, ctxEnd, 0.4));
-    if (q(sc, ".br-src")) set(q(sc, ".br-src"), 0, 24 * (1 - p), 1, p);
+    set(q(sc, ".br-src"), 0, 24 * (1 - p), 1, p);
     p = outCubic(prog(t, 1.7, 0.4));
     const mk = q(sc, ".br-mark");
     if (mk) mk.style.opacity = p;
