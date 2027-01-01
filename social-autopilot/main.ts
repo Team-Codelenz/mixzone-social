@@ -7,7 +7,7 @@ import { reelCover, renderReel } from "./reel.ts";
 import { question, seasonReasons } from "./stats.ts";
 import { claudeExtractor, type Extractor, mockExtractor, skipReason, trustHereWeGo, usable } from "./extract.ts";
 import { openDue, calledDays, calledOpen, deadlineDue, spendersDue, countdownDue, lineOf, xiDue, type BestXi, emptyState, isFresh, LIMITS, newItems, prune, reelSlotDue, viennaParts, weeklyDue, windowDue, type State, type Story, storiesToPost, upsertStory } from "./plan.ts";
-import { openCaption, openData, calledCaption, calledData, deadlineCaption, deadlineData, spendersCaption, spendersData, countdownCaption, countdownReelData, xiCaption, xiData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, whyCaption, windowCaption, windowCoverData, withCredits } from "./content.ts";
+import { openCaption, openData, calledCaption, calledData, deadlineCaption, deadlineData, spendersCaption, spendersData, countdownCaption, countdownReelData, xiCaption, xiData, followData, reelCaption, reelData, templateData, weeklyCaption, weeklyReelData, windowCaption, windowCoverData, withCredits } from "./content.ts";
 import { photoFinder, playerExists, type Photo } from "./photo.ts";
 import { artistRegion, audioSearch, trending } from "./audio.ts";
 import { attachCrests, crestFinder } from "./crest.ts";
@@ -259,18 +259,6 @@ async function run() {
         console.error("weekly failed", String(error));
       }
     }
-    const singleReel = async (story: Story, photo: Photo): Promise<{ data: Record<string, unknown>; caption: string; why: boolean }> => {
-      const one = [story];
-      const data = reelData(one, now) as { moves: Record<string, unknown>[] };
-      data.moves[0].foto = { url: photo.url, credit: photo.credit };
-      const gruende = await seasonReasons(story.fact, now);
-      if (gruende.length) {
-        data.moves[0].gruende = gruende;
-        data.moves[0].frage = question(story.fact);
-      }
-      const caption = withCredits(whyCaption(reelCaption(one), story, gruende), gruende.length ? [photo, { caption: "Stats: Wikipedia" } as Photo] : [photo]);
-      return { data, caption, why: gruende.length > 0 };
-    };
     const postPublished = async (url: string, caption: string, audio: string | undefined, coverUrl: string | undefined, name: string, video: Uint8Array): Promise<string> => {
       let mediaId: string;
       try {
@@ -417,10 +405,11 @@ async function run() {
         const photo = await photoFinder(fetch, undefined, true)(repost.fact);
         if (!photo) throw new Error("no photo");
         const one = [repost];
-        const single = await singleReel(repost, photo);
-        const mediaId = await postReel(one, single.data, single.caption, single.why ? "why-repost" : "repost", undefined, single.why);
+        const data = reelData(one, now) as { moves: Record<string, unknown>[] };
+        data.moves[0].foto = { url: photo.url, credit: photo.credit };
+        const mediaId = await postReel(one, data, withCredits(reelCaption(one), [photo]), "repost");
         repost.inReel = true;
-        state.posts.push({ at: new Date().toISOString(), format: "reel", keys: [repost.key], mediaId, ...(single.why ? { trial: true } : {}) });
+        state.posts.push({ at: new Date().toISOString(), format: "reel", keys: [repost.key], mediaId });
         state.reposted = { ...state.reposted, [repostName.toLowerCase()]: new Date().toISOString() };
         console.log("repost posted", mediaId, repost.key, photo.credit);
       } catch (error) {
@@ -443,11 +432,18 @@ async function run() {
             state.posts.push({ at: new Date().toISOString(), format: "called", keys: [pick.story.key], mediaId });
             console.log("called it posted", mediaId, pick.story.key, days);
           } else {
-            const single = await singleReel(pick.story, pick.photo);
-            const mediaId = await postReel(one, single.data, single.caption, single.why ? "why" : "reel", undefined, single.why);
+            const data = reelData(one, now) as { moves: Record<string, unknown>[] };
+            data.moves[0].foto = { url: pick.photo.url, credit: pick.photo.credit };
+            const gruende = await seasonReasons(pick.story.fact, now);
+            if (gruende.length) {
+              data.moves[0].gruende = gruende;
+              data.moves[0].frage = question(pick.story.fact);
+            }
+            const caption = withCredits(reelCaption(one), gruende.length ? [pick.photo, { caption: "Stats: Wikipedia" } as Photo] : [pick.photo]);
+            const mediaId = await postReel(one, data, caption, gruende.length ? "why" : "reel", undefined, gruende.length > 0);
             pick.story.inReel = true;
-            state.posts.push({ at: new Date().toISOString(), format: "reel", keys: [pick.story.key], mediaId, ...(single.why ? { trial: true } : {}) });
-            console.log(single.why ? "why reel posted as trial" : "reel posted", mediaId, 1);
+            state.posts.push({ at: new Date().toISOString(), format: "reel", keys: [pick.story.key], mediaId, ...(gruende.length ? { trial: true } : {}) });
+            console.log(gruende.length ? "why reel posted as trial" : "reel posted", mediaId, 1);
           }
         }
       } catch (error) {

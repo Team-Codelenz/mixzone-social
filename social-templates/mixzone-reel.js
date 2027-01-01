@@ -113,7 +113,7 @@
       (ph ? '<div class="abs br-photo"><img src="' + esc(m0.foto.url) + '" alt=""></div><div class="abs br-shade"></div>' + (m0.foto.credit ? '<p class="abs br-credit">' + esc(m0.foto.credit) + "</p>" : "") : "") +
       '<div class="abs br-bar' + (m0.stufe === "geplatzt" ? " off" : "") + '"><i></i><span>' + esc(KICK[m0.stufe] || KICK.geruecht) + "</span></div>" +
       '<div class="abs br-mid"><p class="br-head">' + breaking(m0) + "</p></div>" +
-      (why ? '<div class="abs br-why"><p class="bw-h">' + (m0.nach && m0.nach.name ? "Why " + esc(m0.nach.name) + " want him" : "Why he fits") + '</p>' + (m0.warum ? '<p class="bw-r">' + esc(m0.warum) + "</p>" : "") + '<p class="bw-s">This season · ' + esc(m0.gruende[0].saison) + "</p>" + m0.gruende.slice(0, 3).map(function (g) { return '<div class="bw-row"><b>' + esc(g.wert) + "</b><span>" + esc(g.text) + "</span></div>"; }).join("") + (m0.frage ? '<p class="bw-q">' + esc(m0.frage).replace(esc(m0.nach && m0.nach.name ? String(m0.nach.name).split(" ")[0] : "\u0000"), function (w) { return "<em>" + w + "</em>"; }) + "</p>" : "") + "</div>" : "") +
+      (why ? '<div class="abs br-why"><p class="bw-h">' + (m0.nach && m0.nach.name ? "Why " + esc(m0.nach.name) + " want him" : "Why he fits") + '</p>' + (m0.warum ? '<p class="bw-r">' + esc(m0.warum) + "</p>" : "") + m0.gruende.slice(0, 3).map(function (g) { return '<div class="bw-row"><b>' + esc(g.wert) + '</b><div><span>' + esc(g.text) + '</span><small>' + esc(g.saison) + '</small></div></div>'; }).join("") + (m0.frage ? '<p class="bw-q">' + esc(m0.frage) + '</p>' : "") + "</div>" : "") +
       (m0.kontext ? '<p class="abs br-ctx">' + String(why && !/according to/i.test(m0.kontext) ? String(m0.kontext).replace(/[.…]+$/, "") + ", according to " + m0.quelle + "." : m0.kontext).split(/\s+/).map(function (w) { return "<span>" + esc(w) + "</span>"; }).join(" ") + "</p>" : "") +
       '<div class="abs br-clubs">' + side(m0.von) + '<div class="br-fee"><b>' + esc(feeText(m0)) + "</b><small>" + esc(feeCap(m0)) + "</small></div>" + side(m0.nach) + "</div>" +
       (why ? "" : '<p class="abs br-src">Reported by <b>' + esc(m0.quelle) + "</b></p>") +
@@ -324,8 +324,6 @@
       if (br) { p = outCubic(prog(t, 6.8, 0.45)); set(br, 0, 24 * (1 - p), 1, p); }
       p = outCubic(prog(t, 6.4, 0.4));
       set(q(wy, ".bw-h"), 0, 20 * (1 - p), 1, p);
-      p = outCubic(prog(t, 7.3, 0.35));
-      set(q(wy, ".bw-s"), 0, 14 * (1 - p), 1, p);
       wy.querySelectorAll(".bw-row").forEach(function (r, i) {
         const pr = outBack(prog(t, 7.6 + 0.9 * i, 0.5));
         set(r, -160 * (1 - Math.max(0, pr)), 0, 1, clamp(prog(t, 7.6 + 0.9 * i, 0.2)));
