@@ -333,6 +333,18 @@ export function reelCaption(stories: Story[]): string {
   ].join("\n");
 }
 
+export function whyCaption(caption: string, story: Story, gruende: { wert: string; text: string; saison: string }[]): string {
+  if (!gruende.length) return caption;
+  const rows = caption.split("\n");
+  const at = rows.indexOf("", rows.indexOf("") + 1);
+  const lines = [
+    ...(story.fact.reason && story.fact.to_club ? [`Why ${story.fact.to_club} want him: ${story.fact.reason}.`] : []),
+    `This season (${gruende[0].saison.replace(" · ", ", ")}): ${gruende.map((g) => `${g.wert} ${g.text}`).join(", ")}.`,
+  ];
+  if (at < 0) return [caption, "", ...lines].join("\n");
+  return [...rows.slice(0, at), ...lines, ...rows.slice(at)].join("\n");
+}
+
 export function withCredits(caption: string, photos: (Photo | null)[]): string {
   const lines = [...new Set(photos.filter((p): p is Photo => p !== null).map((p) => p.caption))];
   if (!lines.length) return caption;
